@@ -1,0 +1,201 @@
+-- ============================================================================
+-- ConcursoWatch - Schema Inicial (PostgreSQL / Supabase Free Tier)
+-- ============================================================================
+-- Execute este script no SQL Editor do Supabase ou via Supabase CLI.
+-- ============================================================================
+
+-- Extensões úteis (já disponíveis no Supabase)
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+CREATE EXTENSION IF NOT EXISTS unaccent;
+
+-- ============================================================================
+-- 1. Tabela principal: concursos
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.concursos (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    source_name TEXT NOT NULL,
+    source_url TEXT NOT NULL UNIQUE,
+    pdf_url TEXT,
+    content_hash CHAR(64) NOT NULL,
+
+    titulo TEXT NOT NULL,
+    orgao TEXT NOT NULL,
+    uf VARCHAR(10),
+    esfera TEXT CHECK (esfera IN ('federal', 'estadual', 'municipal', 'distrital')),
+    banca TEXT,
+    status TEXT NOT NULL DEFAULT 'novo'
+        CHECK (status IN ('novo', 'aberto', 'retificado', 'em_andamento', 'encerrado', 'suspenso', 'cancelado')),
+
+    -- Dados estruturados extraídos via Gemini Structured Outputs
+    cargos JSONB NOT NULL DEFAULT '[]'::jsonb,
+    escolaridade TEXT[] NOT NULL DEFAULT '{}'::text[],
+    remuneracao_min NUMERIC(12, 2),
+    remuneracao_max NUMERIC(12, 2),
+    remuneracao_texto TEXT,
+    vagas_totais INTEGER CHECK (vagas_totais IS NULL OR vagas_totais >= 0),
+
+    inscricao_inicio DATE,
+    inscricao_fim DATE,
+    data_prova DATE,
+
+    confianca_extracao NUMERIC(3, 2)
+        CHECK (confianca_extracao IS NULL OR (confianca_extracao >= 0 AND confianca_extracao <= 1)),
+    resumo_ia TEXT,
+    raw_metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+
+    -- Vetor de busca textual em português (mantido por trigger)
+    search_vector TSVECTOR,
+
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- ============================================================================
+-- 2. Histórico de versões e retificações: concurso_versoes
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.concurso_versoes (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    concurso_id UUID NOT NULL REFERENCES public.concursos(id) ON DELETE CASCADE,
+    versao INTEGER NOT NULL DEFAULT 1,
+    content_hash CHAR(64) NOT NULL,
+    tipo_evento TEXT NOT NULL
+        CHECK (tipo_evento IN ('edital_inicial', 'retificacao', 'atualizacao')),
+    resumo_mudancas TEXT,
+    raw_diff_meta JSONB NOT NULL DEFAULT '{}'::jsonb,
+    pdf_url TEXT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+
+    UNIQUE (concurso_id, versao)
+);
+
+-- ============================================================================
+-- 3. Perfis de interesse e alertas Telegram: alertas_usuarios
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.alertas_usuarios (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+    nome_perfil TEXT NOT NULL,
+    filtros JSONB NOT NULL DEFAULT '{}'::jsonb,
+    telegram_chat_id TEXT NOT NULL,
+    tipo_alerta TEXT NOT NULL DEFAULT 'imediato'
+        CHECK (tipo_alerta IN ('imediato', 'digest_diario')),
+    ativo BOOLEAN NOT NULL DEFAULT TRUE,
+    ultimo_envio_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- ============================================================================
+-- 4. Observabilidade dos scrapers: scraper_runs
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.scraper_runs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    fonte_nome TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('ok', 'erro', 'parcial')),
+    itens_encontrados INTEGER NOT NULL DEFAULT 0,
+    novos INTEGER NOT NULL DEFAULT 0,
+    retificados INTEGER NOT NULL DEFAULT 0,
+    erro_mensagem TEXT,
+    duracao_ms INTEGER CHECK (duracao_ms IS NULL OR duracao_ms >= 0),
+    started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    finished_at TIMESTAMPTZ
+);
+
+-- ============================================================================
+-- 5. Índices de performance e busca textual
+-- ============================================================================
+CREATE INDEX IF NOT EXISTS idx_concursos_uf ON public.concursos (uf);
+CREATE INDEX IF NOT EXISTS idx_concursos_status ON public.concursos (status);
+CREATE INDEX IF NOT EXISTS idx_concursos_banca ON public.concursos (banca);
+CREATE INDEX IF NOT EXISTS idx_concursos_esfera ON public.concursos (esfera);
+CREATE INDEX IF NOT EXISTS idx_concursos_updated_at ON public.concursos (updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_concursos_escolaridade_gin ON public.concursos USING GIN (escolaridade);
+CREATE INDEX IF NOT EXISTS idx_concursos_search_gin ON public.concursos USING GIN (search_vector);
+
+CREATE INDEX IF NOT EXISTS idx_concurso_versoes_concurso_created
+    ON public.concurso_versoes (concurso_id, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_alertas_usuarios_ativos
+    ON public.alertas_usuarios (tipo_alerta, ativo)
+    WHERE ativo = TRUE;
+
+CREATE INDEX IF NOT EXISTS idx_scraper_runs_fonte_started
+    ON public.scraper_runs (fonte_nome, started_at DESC);
+
+-- ============================================================================
+-- 6. Functions & Triggers (updated_at + Full-Text Search)
+-- ============================================================================
+CREATE OR REPLACE FUNCTION public.set_updated_at()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    NEW.updated_at = NOW();
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_concursos_updated_at ON public.concursos;
+CREATE TRIGGER trg_concursos_updated_at
+    BEFORE UPDATE ON public.concursos
+    FOR EACH ROW
+    EXECUTE FUNCTION public.set_updated_at();
+
+DROP TRIGGER IF EXISTS trg_alertas_usuarios_updated_at ON public.alertas_usuarios;
+CREATE TRIGGER trg_alertas_usuarios_updated_at
+    BEFORE UPDATE ON public.alertas_usuarios
+    FOR EACH ROW
+    EXECUTE FUNCTION public.set_updated_at();
+
+CREATE OR REPLACE FUNCTION public.concursos_update_search_vector()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    NEW.search_vector :=
+        setweight(to_tsvector('portuguese', unaccent(COALESCE(NEW.titulo, ''))), 'A') ||
+        setweight(to_tsvector('portuguese', unaccent(COALESCE(NEW.orgao, ''))), 'A') ||
+        setweight(to_tsvector('portuguese', unaccent(COALESCE(NEW.banca, ''))), 'B') ||
+        setweight(to_tsvector('portuguese', unaccent(COALESCE(NEW.resumo_ia, ''))), 'C');
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_concursos_search_vector ON public.concursos;
+CREATE TRIGGER trg_concursos_search_vector
+    BEFORE INSERT OR UPDATE OF titulo, orgao, banca, resumo_ia
+    ON public.concursos
+    FOR EACH ROW
+    EXECUTE FUNCTION public.concursos_update_search_vector();
+
+-- ============================================================================
+-- 7. Row Level Security (RLS)
+-- ============================================================================
+ALTER TABLE public.concursos ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.concurso_versoes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.alertas_usuarios ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.scraper_runs ENABLE ROW LEVEL SECURITY;
+
+-- Leitura pública para o feed e painel de saúde (frontend usa anon key)
+DROP POLICY IF EXISTS "Public read concursos" ON public.concursos;
+CREATE POLICY "Public read concursos"
+    ON public.concursos FOR SELECT
+    USING (true);
+
+DROP POLICY IF EXISTS "Public read concurso_versoes" ON public.concurso_versoes;
+CREATE POLICY "Public read concurso_versoes"
+    ON public.concurso_versoes FOR SELECT
+    USING (true);
+
+DROP POLICY IF EXISTS "Public read scraper_runs" ON public.scraper_runs;
+CREATE POLICY "Public read scraper_runs"
+    ON public.scraper_runs FOR SELECT
+    USING (true);
+
+-- Alertas: usuários autenticados gerenciam seus próprios perfis
+DROP POLICY IF EXISTS "Users manage own alerts" ON public.alertas_usuarios;
+CREATE POLICY "Users manage own alerts"
+    ON public.alertas_usuarios FOR ALL
+    TO authenticated
+    USING (auth.uid() = user_id)
+    WITH CHECK (auth.uid() = user_id);

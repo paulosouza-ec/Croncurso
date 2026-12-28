@@ -1,0 +1,31 @@
+services:
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: concursowatch-frontend
+    ports:
+      - "4200:4200"
+    volumes:
+      - ./frontend/src:/app/src
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: ./worker
+      dockerfile: Dockerfile
+    container_name: concursowatch-worker
+    env_file:
+      - path: .env
+        required: false
+    profiles:
+      - worker
+
+  worker-test:
+    build:
+      context: ./worker
+      dockerfile: Dockerfile
+    container_name: concursowatch-worker-test
+    command: ["pytest", "tests", "-v"]
+    profiles:
+      - test

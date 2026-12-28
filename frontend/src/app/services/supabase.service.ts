@@ -1,0 +1,413 @@
+import { Injectable, signal } from '@angular/core';
+import { createClient, SupabaseClient, User } from '@supabase/supabase-js';
+import { environment } from '../../environments/environment';
+import {
+  AlertaUsuario,
+  Concurso,
+  ConcursoFiltros,
+  ConcursoVersao,
+  ScraperRun,
+} from '../models/concurso.model';
+
+const DEMO_CONCURSOS: Concurso[] = [
+  {
+    id: 'demo-1',
+    source_name: 'portal_concursos_exemplo',
+    source_url: 'https://www.pciconcursos.com.br/concursos/trf-2-regiao',
+    pdf_url: 'https://www.pciconcursos.com.br/arquivos/edital-trf2.pdf',
+    content_hash: 'a1b2c3d4e5f60000111122223333444455556666777788889999aaaabbbbcccc',
+    titulo: 'TRF 2ª Região — Analista e Técnico Judiciário (TI e Direito)',
+    orgao: 'Tribunal Regional Federal da 2ª Região',
+    uf: 'RJ',
+    esfera: 'federal',
+    banca: 'Instituto AOCP',
+    status: 'retificado',
+    cargos: [
+      { nome: 'Analista Judiciário - TI', vagas: 18, escolaridade: 'superior', remuneracao: 13994.78 },
+      { nome: 'Técnico Judiciário - Apoio Especializado', vagas: 25, escolaridade: 'superior', remuneracao: 8529.65 },
+    ],
+    escolaridade: ['superior'],
+    remuneracao_min: 8529.65,
+    remuneracao_max: 13994.78,
+    remuneracao_texto: 'R$ 8.529,65 a R$ 13.994,78',
+    vagas_totais: 43,
+    inscricao_inicio: '2026-04-10',
+    inscricao_fim: '2026-05-25',
+    data_prova: '2026-07-12',
+    confianca_extracao: 0.96,
+    resumo_ia: 'Concurso federal para o TRF-2 com 43 vagas imediatas e cadastro reserva para áreas de Tecnologia da Informação e Direito.',
+    created_at: '2026-12-26T10:00:00Z',
+    updated_at: '2026-12-28T12:00:00Z',
+  },
+  {
+    id: 'demo-2',
+    source_name: 'portal_concursos_exemplo',
+    source_url: 'https://www.pciconcursos.com.br/concursos/sefaz-sp',
+    pdf_url: 'https://www.pciconcursos.com.br/arquivos/edital-sefaz-sp.pdf',
+    content_hash: 'f6e5d4c3b2a10000111122223333444455556666777788889999aaaabbbbcccc',
+    titulo: 'SEFAZ-SP — Auditor Fiscal da Receita Estadual',
+    orgao: 'Secretaria da Fazenda e Planejamento de São Paulo',
+    uf: 'SP',
+    esfera: 'estadual',
+    banca: 'FCC',
+    status: 'novo',
+    cargos: [
+      { nome: 'Auditor Fiscal - Gestão Tributária', vagas: 120, escolaridade: 'superior', remuneracao: 21500.0 },
+    ],
+    escolaridade: ['superior'],
+    remuneracao_min: 21500.0,
+    remuneracao_max: 21500.0,
+    remuneracao_texto: 'R$ 21.500,00 + produtividade',
+    vagas_totais: 120,
+    inscricao_inicio: '2026-05-02',
+    inscricao_fim: '2026-06-05',
+    data_prova: '2026-08-23',
+    confianca_extracao: 0.92,
+    resumo_ia: 'Edital estadual com 120 vagas para Auditor Fiscal em São Paulo, exigindo formação superior em qualquer área.',
+    created_at: '2026-12-28T06:00:00Z',
+    updated_at: '2026-12-28T06:00:00Z',
+  },
+  {
+    id: 'demo-3',
+    source_name: 'portal_concursos_exemplo',
+    source_url: 'https://www.pciconcursos.com.br/concursos/banco-central-ti',
+    pdf_url: 'https://www.pciconcursos.com.br/arquivos/edital-bcb.pdf',
+    content_hash: '11223344556677889900aabbccddeeff11223344556677889900aabbccddeeff',
+    titulo: 'Banco Central do Brasil — Analista (Tecnologia da Informação)',
+    orgao: 'Banco Central do Brasil',
+    uf: 'DF',
+    esfera: 'federal',
+    banca: 'Cebraspe',
+    status: 'aberto',
+    cargos: [
+      { nome: 'Analista - Ciência de Dados e IA', vagas: 50, escolaridade: 'superior', remuneracao: 20924.8 },
+    ],
+    escolaridade: ['superior'],
+    remuneracao_min: 20924.8,
+    remuneracao_max: 20924.8,
+    remuneracao_texto: 'R$ 20.924,80',
+    vagas_totais: 50,
+    inscricao_inicio: '2026-04-01',
+    inscricao_fim: '2026-05-15',
+    data_prova: '2026-06-28',
+    confianca_extracao: 0.88,
+    resumo_ia: 'Seleção nacional com lotação em Brasília para especialistas em Ciência de Dados, Engenharia de Software e Segurança Cibernética.',
+    created_at: '2026-12-25T14:00:00Z',
+    updated_at: '2026-12-27T18:00:00Z',
+  },
+];
+
+const DEMO_VERSOES: Record<string, ConcursoVersao[]> = {
+  'demo-1': [
+    {
+      id: 'v-1',
+      concurso_id: 'demo-1',
+      versao: 1,
+      content_hash: '0000111122223333444455556666777788889999aaaabbbbccccddddeeeeffff',
+      tipo_evento: 'edital_inicial',
+      resumo_mudancas: 'Publicação inicial do edital com inscrições até 10/05/2026.',
+      raw_diff_meta: {},
+      pdf_url: 'https://www.pciconcursos.com.br/arquivos/edital-trf2.pdf',
+      created_at: '2026-12-26T10:00:00Z',
+    },
+    {
+      id: 'v-2',
+      concurso_id: 'demo-1',
+      versao: 2,
+      content_hash: 'a1b2c3d4e5f60000111122223333444455556666777788889999aaaabbbbcccc',
+      tipo_evento: 'retificacao',
+      resumo_mudancas: 'Prazo de inscrição prorrogado de 10/05 para 25/05/2026 e inclusão de 3 vagas imediatas para Analista de TI.',
+      raw_diff_meta: { campos_afetados: ['inscricao_fim', 'vagas_totais'], impacto: 'alto' },
+      pdf_url: 'https://www.pciconcursos.com.br/arquivos/edital-trf2-ret1.pdf',
+      created_at: '2026-12-28T12:00:00Z',
+    },
+  ],
+};
+
+const DEMO_SCRAPER_RUNS: ScraperRun[] = [
+  {
+    id: 'run-1',
+    fonte_nome: 'portal_concursos_exemplo',
+    status: 'ok',
+    itens_encontrados: 20,
+    novos: 1,
+    retificados: 1,
+    erro_mensagem: null,
+    duracao_ms: 2840,
+    started_at: '2026-12-28T12:00:00Z',
+    finished_at: '2026-12-28T12:00:03Z',
+  },
+  {
+    id: 'run-2',
+    fonte_nome: 'diario_oficial_uniao_exemplo',
+    status: 'ok',
+    itens_encontrados: 12,
+    novos: 0,
+    retificados: 0,
+    erro_mensagem: null,
+    duracao_ms: 1920,
+    started_at: '2026-12-28T06:00:00Z',
+    finished_at: '2026-12-28T06:00:02Z',
+  },
+];
+
+const DEMO_ALERTS_KEY = 'concursowatch_demo_alerts';
+
+@Injectable({ providedIn: 'root' })
+export class SupabaseService {
+  private readonly client: SupabaseClient | null = null;
+  readonly isDemoMode = signal<boolean>(true);
+  readonly currentUser = signal<User | null>(null);
+
+  constructor() {
+    const url = environment.supabaseUrl?.trim();
+    const key = environment.supabaseAnonKey?.trim();
+    if (url && key && !url.includes('your-project-ref')) {
+      this.client = createClient(url, key);
+      this.isDemoMode.set(false);
+      void this.initAuth();
+    }
+  }
+
+  private async initAuth(): Promise<void> {
+    if (!this.client) return;
+    const { data } = await this.client.auth.getSession();
+    this.currentUser.set(data.session?.user ?? null);
+    this.client.auth.onAuthStateChange((_event, session) => {
+      this.currentUser.set(session?.user ?? null);
+    });
+  }
+
+  async signInWithPassword(email: string, password: string): Promise<void> {
+    if (!this.client) return;
+    const { error } = await this.client.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+  }
+
+  async signUpWithPassword(email: string, password: string): Promise<void> {
+    if (!this.client) return;
+    const { error } = await this.client.auth.signUp({
+      email,
+      password,
+      options: { emailRedirectTo: window.location.origin },
+    });
+    if (error) throw error;
+  }
+
+  async signInWithMagicLink(email: string): Promise<void> {
+    if (!this.client) return;
+    const { error } = await this.client.auth.signInWithOtp({
+      email,
+      options: { emailRedirectTo: window.location.origin },
+    });
+    if (error) throw error;
+  }
+
+  async signOut(): Promise<void> {
+    if (!this.client) return;
+    await this.client.auth.signOut();
+    this.currentUser.set(null);
+  }
+
+  async listConcursos(filtros: ConcursoFiltros): Promise<Concurso[]> {
+    if (!this.client) {
+      return this.filterDemoConcursos(filtros);
+    }
+
+    let query = this.client
+      .from('concursos')
+      .select('*')
+      .order('updated_at', { ascending: false })
+      .limit(60);
+
+    if (filtros.uf) {
+      query = query.eq('uf', filtros.uf);
+    }
+    if (filtros.esfera) {
+      query = query.eq('esfera', filtros.esfera);
+    }
+    if (filtros.status) {
+      query = query.eq('status', filtros.status);
+    }
+    if (filtros.banca) {
+      query = query.ilike('banca', `%${filtros.banca}%`);
+    }
+    if (filtros.escolaridade) {
+      query = query.contains('escolaridade', [filtros.escolaridade]);
+    }
+    if (filtros.query.trim()) {
+      const term = filtros.query.trim();
+      query = query.or(`titulo.ilike.%${term}%,orgao.ilike.%${term}%,banca.ilike.%${term}%`);
+    }
+
+    const { data, error } = await query;
+    if (error) {
+      throw error;
+    }
+    return (data as Concurso[]) ?? [];
+  }
+
+  async listVersoes(concursoId: string): Promise<ConcursoVersao[]> {
+    if (!this.client) {
+      return DEMO_VERSOES[concursoId] ?? [
+        {
+          id: `v-${concursoId}`,
+          concurso_id: concursoId,
+          versao: 1,
+          content_hash: '0000000000000000',
+          tipo_evento: 'edital_inicial',
+          resumo_mudancas: 'Publicação inicial do edital.',
+          raw_diff_meta: {},
+          pdf_url: null,
+          created_at: new Date().toISOString(),
+        },
+      ];
+    }
+
+    const { data, error } = await this.client
+      .from('concurso_versoes')
+      .select('*')
+      .eq('concurso_id', concursoId)
+      .order('versao', { ascending: false });
+
+    if (error) {
+      throw error;
+    }
+    return (data as ConcursoVersao[]) ?? [];
+  }
+
+  async listScraperRuns(): Promise<ScraperRun[]> {
+    if (!this.client) {
+      return DEMO_SCRAPER_RUNS;
+    }
+
+    const { data, error } = await this.client
+      .from('scraper_runs')
+      .select('*')
+      .order('started_at', { ascending: false })
+      .limit(30);
+
+    if (error) {
+      throw error;
+    }
+    return (data as ScraperRun[]) ?? [];
+  }
+
+  async listAlertas(): Promise<AlertaUsuario[]> {
+    if (!this.client) {
+      const raw = localStorage.getItem(DEMO_ALERTS_KEY);
+      if (raw) {
+        return JSON.parse(raw) as AlertaUsuario[];
+      }
+      const initial: AlertaUsuario[] = [
+        {
+          id: 'alert-demo-1',
+          nome_perfil: 'TI Federal (SP/DF/RJ)',
+          filtros: {
+            ufs: ['SP', 'DF', 'RJ'],
+            esferas: ['federal'],
+            escolaridade: ['superior'],
+            salario_min: 10000,
+            palavras_chave: ['TI', 'Dados'],
+          },
+          telegram_chat_id: '123456789',
+          tipo_alerta: 'imediato',
+          ativo: true,
+          ultimo_envio_at: null,
+          created_at: '2026-12-27T10:00:00Z',
+        },
+      ];
+      localStorage.setItem(DEMO_ALERTS_KEY, JSON.stringify(initial));
+      return initial;
+    }
+
+    const { data, error } = await this.client
+      .from('alertas_usuarios')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      throw error;
+    }
+    return (data as AlertaUsuario[]) ?? [];
+  }
+
+  async createAlerta(
+    payload: Omit<AlertaUsuario, 'id' | 'ultimo_envio_at' | 'created_at'>
+  ): Promise<AlertaUsuario> {
+    if (!this.client) {
+      const current = await this.listAlertas();
+      const created: AlertaUsuario = {
+        ...payload,
+        id: `alert-${Date.now()}`,
+        ultimo_envio_at: null,
+        created_at: new Date().toISOString(),
+      };
+      localStorage.setItem(DEMO_ALERTS_KEY, JSON.stringify([created, ...current]));
+      return created;
+    }
+
+    const userId = this.currentUser()?.id;
+    const { data, error } = await this.client
+      .from('alertas_usuarios')
+      .insert({ ...payload, user_id: userId })
+      .select()
+      .single();
+
+    if (error) {
+      throw error;
+    }
+    return data as AlertaUsuario;
+  }
+
+  async toggleAlerta(id: string, ativo: boolean): Promise<void> {
+    if (!this.client) {
+      const current = await this.listAlertas();
+      const updated = current.map((a) => (a.id === id ? { ...a, ativo } : a));
+      localStorage.setItem(DEMO_ALERTS_KEY, JSON.stringify(updated));
+      return;
+    }
+
+    const { error } = await this.client
+      .from('alertas_usuarios')
+      .update({ ativo })
+      .eq('id', id);
+    if (error) {
+      throw error;
+    }
+  }
+
+  async deleteAlerta(id: string): Promise<void> {
+    if (!this.client) {
+      const current = await this.listAlertas();
+      const updated = current.filter((a) => a.id !== id);
+      localStorage.setItem(DEMO_ALERTS_KEY, JSON.stringify(updated));
+      return;
+    }
+
+    const { error } = await this.client.from('alertas_usuarios').delete().eq('id', id);
+    if (error) {
+      throw error;
+    }
+  }
+
+  private filterDemoConcursos(filtros: ConcursoFiltros): Concurso[] {
+    const q = filtros.query.trim().toLowerCase();
+    return DEMO_CONCURSOS.filter((c) => {
+      if (filtros.uf && c.uf !== filtros.uf) return false;
+      if (filtros.esfera && c.esfera !== filtros.esfera) return false;
+      if (filtros.status && c.status !== filtros.status) return false;
+      if (filtros.banca && !(c.banca ?? '').toLowerCase().includes(filtros.banca.toLowerCase())) {
+        return false;
+      }
+      if (filtros.escolaridade && !c.escolaridade.includes(filtros.escolaridade)) {
+        return false;
+      }
+      if (q) {
+        const hay = `${c.titulo} ${c.orgao} ${c.banca ?? ''} ${c.resumo_ia ?? ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+}

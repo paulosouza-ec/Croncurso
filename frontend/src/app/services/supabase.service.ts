@@ -178,6 +178,15 @@ export class SupabaseService {
     });
   }
 
+  async signInWithGoogle(): Promise<void> {
+    if (!this.client) return;
+    const { error } = await this.client.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.origin },
+    });
+    if (error) throw error;
+  }
+
   async signInWithPassword(email: string, password: string): Promise<void> {
     if (!this.client) return;
     const { error } = await this.client.auth.signInWithPassword({ email, password });

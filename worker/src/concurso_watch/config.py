@@ -20,7 +20,7 @@ class Settings(BaseSettings):
 
     # Google Gemini (Google AI Studio - Free Tier)
     gemini_api_key: str = Field(..., alias="GEMINI_API_KEY")
-    gemini_model: str = Field(default="gemini-2.5-flash", alias="GEMINI_MODEL")
+    gemini_model: str = Field(default="gemini-3.5-flash-lite", alias="GEMINI_MODEL")
 
     # Telegram (usado na Fase 3)
     telegram_bot_token: str = Field(default="", alias="TELEGRAM_BOT_TOKEN")

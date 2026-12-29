@@ -24,11 +24,13 @@ type ActiveTab = 'feed' | 'alertas' | 'saude';
       <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <div class="flex items-center gap-3">
-            <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-white font-bold shadow-sm">
-              CW
-            </div>
+            <img
+              src="assets/croncurso-logo.png"
+              alt="CronCurso"
+              class="h-9 w-9 rounded-xl object-contain"
+            />
             <div>
-              <h1 class="text-base font-bold text-slate-900 leading-tight">ConcursoWatch</h1>
+              <h1 class="text-base font-bold text-slate-900 leading-tight">CronCurso</h1>
               <p class="text-[11px] text-slate-500">Monitoramento de Editais &amp; Retificações com IA</p>
             </div>
           </div>

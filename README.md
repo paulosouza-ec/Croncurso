@@ -1,4 +1,4 @@
-# ConcursoWatch — Monitoramento Inteligente de Concursos Públicos
+# CronCurso — Monitoramento Inteligente de Concursos Públicos
 
 ![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)
 ![Angular 19](https://img.shields.io/badge/Angular-19-DD0031?logo=angular&logoColor=white)

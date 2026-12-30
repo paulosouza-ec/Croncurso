@@ -3,10 +3,11 @@ import { Component, inject, signal } from '@angular/core';
 import { AlertasPerfilComponent } from './components/alertas-perfil/alertas-perfil.component';
 import { AuthModalComponent } from './components/auth-modal/auth-modal.component';
 import { ConcursoFeedComponent } from './components/concurso-feed/concurso-feed.component';
+import { MeusEstudosComponent } from './components/meus-estudos/meus-estudos.component';
 import { ScraperHealthComponent } from './components/scraper-health/scraper-health.component';
 import { SupabaseService } from './services/supabase.service';
 
-type ActiveTab = 'feed' | 'alertas' | 'saude';
+type ActiveTab = 'feed' | 'estudos' | 'alertas' | 'saude';
 
 @Component({
   selector: 'app-root',
@@ -14,6 +15,7 @@ type ActiveTab = 'feed' | 'alertas' | 'saude';
   imports: [
     CommonModule,
     ConcursoFeedComponent,
+    MeusEstudosComponent,
     AlertasPerfilComponent,
     ScraperHealthComponent,
     AuthModalComponent,
@@ -48,6 +50,19 @@ type ActiveTab = 'feed' | 'alertas' | 'saude';
               "
             >
               Feed de Concursos
+            </button>
+            <button
+              type="button"
+              (click)="activeTab.set('estudos')"
+              data-testid="tab-estudos"
+              class="rounded-lg px-3 py-1.5 text-xs font-semibold transition"
+              [ngClass]="
+                activeTab() === 'estudos'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-600 hover:text-slate-900'
+              "
+            >
+              Meus Estudos
             </button>
             <button
               type="button"
@@ -117,6 +132,9 @@ type ActiveTab = 'feed' | 'alertas' | 'saude';
         @switch (activeTab()) {
           @case ('feed') {
             <app-concurso-feed />
+          }
+          @case ('estudos') {
+            <app-meus-estudos (openAuthRequested)="authModalOpen.set(true)" />
           }
           @case ('alertas') {
             <app-alertas-perfil (openAuthRequested)="authModalOpen.set(true)" />

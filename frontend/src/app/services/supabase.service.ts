@@ -3,10 +3,12 @@ import { createClient, SupabaseClient, User } from '@supabase/supabase-js';
 import { environment } from '../../environments/environment';
 import {
   AlertaUsuario,
+  CandidatoConcurso,
   Concurso,
   ConcursoFiltros,
   ConcursoVersao,
   ScraperRun,
+  StatusCandidato,
 } from '../models/concurso.model';
 
 const DEMO_CONCURSOS: Concurso[] = [
@@ -152,6 +154,7 @@ const DEMO_SCRAPER_RUNS: ScraperRun[] = [
 ];
 
 const DEMO_ALERTS_KEY = 'concursowatch_demo_alerts';
+const DEMO_CHECKLIST_KEY = 'croncurso_demo_checklist';
 
 @Injectable({ providedIn: 'root' })
 export class SupabaseService {
@@ -424,6 +427,81 @@ export class SupabaseService {
     if (error) {
       throw error;
     }
+  }
+
+  async listMeusConcursos(): Promise<CandidatoConcurso[]> {
+    if (!this.client) {
+      const raw = localStorage.getItem(DEMO_CHECKLIST_KEY);
+      const list = raw ? (JSON.parse(raw) as CandidatoConcurso[]) : [];
+      return list.map((item) => ({
+        ...item,
+        concurso: DEMO_CONCURSOS.find((c) => c.id === item.concurso_id),
+      }));
+    }
+
+    const { data, error } = await this.client
+      .from('candidato_concursos')
+      .select('*, concurso:concursos(*)')
+      .order('updated_at', { ascending: false });
+
+    if (error) throw error;
+    return (data as CandidatoConcurso[]) ?? [];
+  }
+
+  async upsertMeuConcurso(
+    concursoId: string,
+    status_candidato: StatusCandidato,
+    anotacoes = ''
+  ): Promise<CandidatoConcurso> {
+    if (!this.client) {
+      const current = await this.listMeusConcursos();
+      const idx = current.findIndex((i) => i.concurso_id === concursoId);
+      const updatedItem: CandidatoConcurso = {
+        id: idx >= 0 ? current[idx].id : `chk-${Date.now()}`,
+        concurso_id: concursoId,
+        status_candidato,
+        anotacoes,
+        updated_at: new Date().toISOString(),
+        concurso: DEMO_CONCURSOS.find((c) => c.id === concursoId),
+      };
+      const next = idx >= 0 ? current.map((i, n) => (n === idx ? updatedItem : i)) : [updatedItem, ...current];
+      localStorage.setItem(
+        DEMO_CHECKLIST_KEY,
+        JSON.stringify(next.map(({ concurso: _c, ...rest }) => rest))
+      );
+      return updatedItem;
+    }
+
+    const userId = this.currentUser()?.id;
+    const { data, error } = await this.client
+      .from('candidato_concursos')
+      .upsert(
+        { user_id: userId, concurso_id: concursoId, status_candidato, anotacoes },
+        { onConflict: 'user_id,concurso_id' }
+      )
+      .select('*, concurso:concursos(*)')
+      .single();
+
+    if (error) throw error;
+    return data as CandidatoConcurso;
+  }
+
+  async removeMeuConcurso(concursoId: string): Promise<void> {
+    if (!this.client) {
+      const current = await this.listMeusConcursos();
+      const next = current.filter((i) => i.concurso_id !== concursoId);
+      localStorage.setItem(
+        DEMO_CHECKLIST_KEY,
+        JSON.stringify(next.map(({ concurso: _c, ...rest }) => rest))
+      );
+      return;
+    }
+
+    const { error } = await this.client
+      .from('candidato_concursos')
+      .delete()
+      .eq('concurso_id', concursoId);
+    if (error) throw error;
   }
 
   private filterDemoConcursos(filtros: ConcursoFiltros): Concurso[] {

@@ -199,3 +199,33 @@ CREATE POLICY "Users manage own alerts"
     TO authenticated
     USING (auth.uid() = user_id)
     WITH CHECK (auth.uid() = user_id);
+
+-- ============================================================================
+-- 8. Checklist de Estudo do Candidato: candidato_concursos
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.candidato_concursos (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    concurso_id UUID NOT NULL REFERENCES public.concursos(id) ON DELETE CASCADE,
+    status_candidato TEXT NOT NULL DEFAULT 'vou_prestar'
+        CHECK (status_candidato IN ('vou_prestar', 'isencao_solicitada', 'inscrito', 'estudando', 'realizado')),
+    anotacoes TEXT DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (user_id, concurso_id)
+);
+
+DROP TRIGGER IF EXISTS trg_candidato_concursos_updated_at ON public.candidato_concursos;
+CREATE TRIGGER trg_candidato_concursos_updated_at
+    BEFORE UPDATE ON public.candidato_concursos
+    FOR EACH ROW
+    EXECUTE FUNCTION public.set_updated_at();
+
+ALTER TABLE public.candidato_concursos ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users manage own study checklist" ON public.candidato_concursos;
+CREATE POLICY "Users manage own study checklist"
+    ON public.candidato_concursos FOR ALL
+    TO authenticated
+    USING (auth.uid() = user_id)
+    WITH CHECK (auth.uid() = user_id);

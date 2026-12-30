@@ -295,6 +295,19 @@ const UFS = [
                 <div class="flex items-center gap-2">
                   <button
                     type="button"
+                    (click)="toggleChecklist(c)"
+                    data-testid="toggle-checklist-btn"
+                    class="rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition"
+                    [ngClass]="
+                      savedIds().has(c.id)
+                        ? 'border-amber-300 bg-amber-50 text-amber-800'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    "
+                  >
+                    {{ savedIds().has(c.id) ? '★ Salvo' : '☆ Salvar' }}
+                  </button>
+                  <button
+                    type="button"
                     (click)="detailConcurso.set(c)"
                     data-testid="open-details-btn"
                     class="rounded-lg bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-indigo-100"
@@ -353,6 +366,7 @@ export class ConcursoFeedComponent implements OnInit {
   readonly loading = signal<boolean>(true);
   readonly loadingMore = signal<boolean>(false);
   readonly hasMore = signal<boolean>(false);
+  readonly savedIds = signal<Set<string>>(new Set());
   readonly detailConcurso = signal<Concurso | null>(null);
   readonly selectedConcurso = signal<Concurso | null>(null);
   readonly versoes = signal<ConcursoVersao[]>([]);
@@ -373,7 +387,33 @@ export class ConcursoFeedComponent implements OnInit {
   };
 
   async ngOnInit(): Promise<void> {
-    await this.loadConcursos();
+    await Promise.all([this.loadConcursos(), this.loadSavedIds()]);
+  }
+
+  async loadSavedIds(): Promise<void> {
+    if (!this.supabase.isDemoMode() && !this.supabase.currentUser()) return;
+    try {
+      const list = await this.supabase.listMeusConcursos();
+      this.savedIds.set(new Set(list.map((i) => i.concurso_id)));
+    } catch {
+      // Ignora se ainda não autenticado
+    }
+  }
+
+  async toggleChecklist(concurso: Concurso): Promise<void> {
+    if (!this.supabase.isDemoMode() && !this.supabase.currentUser()) {
+      alert('Faça login para salvar concursos no seu checklist.');
+      return;
+    }
+    const current = new Set(this.savedIds());
+    if (current.has(concurso.id)) {
+      await this.supabase.removeMeuConcurso(concurso.id);
+      current.delete(concurso.id);
+    } else {
+      await this.supabase.upsertMeuConcurso(concurso.id, 'vou_prestar', '');
+      current.add(concurso.id);
+    }
+    this.savedIds.set(current);
   }
 
   async loadConcursos(): Promise<void> {

@@ -1,0 +1,24 @@
+name: Aplicar Schema no Supabase
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "supabase/schema.sql"
+  workflow_dispatch:
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Aplicar supabase/schema.sql no PostgreSQL
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -f supabase/schema.sql

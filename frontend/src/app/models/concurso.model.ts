@@ -111,3 +111,19 @@ export interface ConcursoFiltros {
   page: number;
   pageSize: number;
 }
+
+export type StatusCandidato =
+  | 'vou_prestar'
+  | 'isencao_solicitada'
+  | 'inscrito'
+  | 'estudando'
+  | 'realizado';
+
+export interface CandidatoConcurso {
+  id: string;
+  concurso_id: string;
+  status_candidato: StatusCandidato;
+  anotacoes: string;
+  updated_at: string;
+  concurso?: Concurso;
+}

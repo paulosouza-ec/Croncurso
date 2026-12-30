@@ -7,6 +7,7 @@ import {
   ConcursoVersao,
 } from '../../models/concurso.model';
 import { SupabaseService } from '../../services/supabase.service';
+import { ConcursoDetalheModalComponent } from '../concurso-detalhe-modal/concurso-detalhe-modal.component';
 import { RetificacaoTimelineComponent } from '../retificacao-timeline/retificacao-timeline.component';
 
 const UFS = [
@@ -18,7 +19,7 @@ const UFS = [
 @Component({
   selector: 'app-concurso-feed',
   standalone: true,
-  imports: [CommonModule, FormsModule, RetificacaoTimelineComponent],
+  imports: [CommonModule, FormsModule, RetificacaoTimelineComponent, ConcursoDetalheModalComponent],
   template: `
     <section class="space-y-6">
       <!-- Barra de Filtros Combinados -->
@@ -213,20 +214,36 @@ const UFS = [
                   </a>
                 </div>
 
-                <button
-                  type="button"
-                  (click)="openTimeline(c)"
-                  data-testid="open-timeline-btn"
-                  class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                >
-                  Histórico / Retificações
-                </button>
+                <div class="flex items-center gap-2">
+                  <button
+                    type="button"
+                    (click)="detailConcurso.set(c)"
+                    data-testid="open-details-btn"
+                    class="rounded-lg bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 hover:bg-indigo-100"
+                  >
+                    Ver Cargos
+                  </button>
+                  <button
+                    type="button"
+                    (click)="openTimeline(c)"
+                    data-testid="open-timeline-btn"
+                    class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    Histórico / Retificações
+                  </button>
+                </div>
               </div>
             </article>
           }
         </div>
       }
     </section>
+
+    <app-concurso-detalhe-modal
+      [concurso]="detailConcurso()"
+      (closed)="detailConcurso.set(null)"
+      (openTimeline)="openTimeline($event)"
+    />
 
     <app-retificacao-timeline
       [concurso]="selectedConcurso()"
@@ -242,6 +259,7 @@ export class ConcursoFeedComponent implements OnInit {
   readonly ufs = UFS;
   readonly concursos = signal<Concurso[]>([]);
   readonly loading = signal<boolean>(true);
+  readonly detailConcurso = signal<Concurso | null>(null);
   readonly selectedConcurso = signal<Concurso | null>(null);
   readonly versoes = signal<ConcursoVersao[]>([]);
   readonly loadingVersoes = signal<boolean>(false);

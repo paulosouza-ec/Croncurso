@@ -1,0 +1,168 @@
+import { CommonModule } from '@angular/common';
+import { Component, input, output } from '@angular/core';
+import { Concurso } from '../../models/concurso.model';
+
+@Component({
+  selector: 'app-concurso-detalhe-modal',
+  standalone: true,
+  imports: [CommonModule],
+  template: `
+    @if (concurso(); as item) {
+      <div
+        class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm"
+        (click)="closed.emit()"
+      >
+        <div
+          class="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
+          (click)="$event.stopPropagation()"
+        >
+          <!-- Cabeçalho -->
+          <div class="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-semibold uppercase text-indigo-800">
+                  {{ item.status }}
+                </span>
+                @if (item.uf) {
+                  <span class="rounded bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-700">
+                    {{ item.uf }}
+                  </span>
+                }
+                @if (item.esfera) {
+                  <span class="text-xs capitalize text-slate-500">{{ item.esfera }}</span>
+                }
+                @if (item.confianca_extracao !== null) {
+                  <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                    IA {{ (item.confianca_extracao * 100).toFixed(0) }}%
+                  </span>
+                }
+              </div>
+              <h2 class="mt-2 text-lg font-bold text-slate-900">{{ item.titulo }}</h2>
+              <p class="mt-0.5 text-sm text-slate-500">
+                {{ item.orgao }} • Banca: <strong class="text-slate-700">{{ item.banca || 'A definir' }}</strong>
+              </p>
+            </div>
+            <button
+              type="button"
+              (click)="closed.emit()"
+              class="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              aria-label="Fechar detalhes"
+            >
+              ✕
+            </button>
+          </div>
+
+          <!-- Resumo IA -->
+          @if (item.resumo_ia) {
+            <div class="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-700">
+              {{ item.resumo_ia }}
+            </div>
+          }
+
+          <!-- Datas e Totais -->
+          <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div class="rounded-xl border border-slate-200 p-3 text-xs">
+              <span class="block text-slate-400">Vagas Totais</span>
+              <span class="mt-0.5 block text-sm font-bold text-slate-900">{{ item.vagas_totais ?? 'N/I' }}</span>
+            </div>
+            <div class="rounded-xl border border-slate-200 p-3 text-xs">
+              <span class="block text-slate-400">Início Inscrições</span>
+              <span class="mt-0.5 block text-sm font-bold text-slate-900">
+                {{ item.inscricao_inicio ? (item.inscricao_inicio | date: 'dd/MM/yyyy') : 'Consultar' }}
+              </span>
+            </div>
+            <div class="rounded-xl border border-slate-200 p-3 text-xs">
+              <span class="block text-slate-400">Fim Inscrições</span>
+              <span class="mt-0.5 block text-sm font-bold text-slate-900">
+                {{ item.inscricao_fim ? (item.inscricao_fim | date: 'dd/MM/yyyy') : 'Consultar' }}
+              </span>
+            </div>
+            <div class="rounded-xl border border-slate-200 p-3 text-xs">
+              <span class="block text-slate-400">Data da Prova</span>
+              <span class="mt-0.5 block text-sm font-bold text-slate-900">
+                {{ item.data_prova ? (item.data_prova | date: 'dd/MM/yyyy') : 'A definir' }}
+              </span>
+            </div>
+          </div>
+
+          <!-- Tabela de Cargos -->
+          <div class="mt-6">
+            <h3 class="text-sm font-bold text-slate-900">
+              Cargos Extraídos ({{ item.cargos.length }})
+            </h3>
+
+            @if (item.cargos.length === 0) {
+              <div class="mt-2 rounded-xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">
+                Nenhum cargo detalhado foi extraído para este edital. Consulte o PDF oficial.
+              </div>
+            } @else {
+              <div class="mt-2 overflow-hidden rounded-xl border border-slate-200">
+                <div class="overflow-x-auto">
+                  <table class="min-w-full divide-y divide-slate-200 text-sm">
+                    <thead class="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-500">
+                      <tr>
+                        <th class="px-4 py-2.5">Cargo</th>
+                        <th class="px-4 py-2.5">Escolaridade</th>
+                        <th class="px-4 py-2.5">Vagas</th>
+                        <th class="px-4 py-2.5">Remuneração</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                      @for (cargo of item.cargos; track $index) {
+                        <tr class="hover:bg-slate-50/70">
+                          <td class="px-4 py-2.5 font-medium text-slate-900">{{ cargo.nome }}</td>
+                          <td class="px-4 py-2.5 capitalize text-slate-600">{{ cargo.escolaridade || 'N/I' }}</td>
+                          <td class="px-4 py-2.5 text-slate-700">{{ cargo.vagas ?? 'CR' }}</td>
+                          <td class="px-4 py-2.5 font-semibold text-emerald-700">
+                            {{ cargo.remuneracao !== null ? (cargo.remuneracao | currency: 'BRL':'symbol':'1.2-2') : 'Consultar' }}
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            }
+          </div>
+
+          <!-- Rodapé -->
+          <div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
+            <div class="flex items-center gap-4 text-xs font-semibold">
+              @if (item.pdf_url) {
+                <a
+                  [href]="item.pdf_url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="text-brand-600 hover:underline"
+                >
+                  Abrir Edital PDF ↗
+                </a>
+              }
+              <a
+                [href]="item.source_url"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-slate-600 hover:underline"
+              >
+                Página Oficial ↗
+              </a>
+            </div>
+
+            <button
+              type="button"
+              (click)="closed.emit(); openTimeline.emit(item)"
+              class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Histórico / Retificações
+            </button>
+          </div>
+        </div>
+      </div>
+    }
+  `,
+})
+export class ConcursoDetalheModalComponent {
+  readonly concurso = input<Concurso | null>(null);
+  readonly closed = output<void>();
+  readonly openTimeline = output<Concurso>();
+}

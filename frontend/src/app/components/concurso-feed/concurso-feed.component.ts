@@ -99,15 +99,65 @@ const UFS = [
           </div>
         </div>
 
-        <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-          <span>{{ concursos().length }} concurso(s) encontrado(s)</span>
-          <button
-            type="button"
-            (click)="resetFiltros()"
-            class="font-medium text-brand-600 hover:underline"
-          >
-            Limpar filtros
-          </button>
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 text-xs text-slate-500">
+          <div class="flex flex-wrap items-center gap-4">
+            <span>{{ concursos().length }} concurso(s) exibido(s)</span>
+
+            <!-- Faixa Salarial (Range Slider clean) -->
+            <div class="flex items-center gap-2 rounded-lg bg-slate-50 px-2.5 py-1 border border-slate-200/80">
+              <span class="font-medium text-slate-600">Salário:</span>
+              <input
+                type="range"
+                min="0"
+                max="30000"
+                step="500"
+                [ngModel]="filtros.salarioMin"
+                (ngModelChange)="onSalarioMinChange($event)"
+                aria-label="Salário mínimo"
+                class="h-1.5 w-20 cursor-pointer accent-brand-600"
+              />
+              <span class="font-semibold text-slate-700 tabular-nums">
+                R$ {{ (filtros.salarioMin / 1000).toFixed(1).replace('.0', '') }}k
+              </span>
+              <span class="text-slate-400">–</span>
+              <input
+                type="range"
+                min="0"
+                max="30000"
+                step="500"
+                [ngModel]="filtros.salarioMax"
+                (ngModelChange)="onSalarioMaxChange($event)"
+                aria-label="Salário máximo"
+                class="h-1.5 w-20 cursor-pointer accent-brand-600"
+              />
+              <span class="font-semibold text-slate-700 tabular-nums">
+                {{ filtros.salarioMax >= 30000 ? 'R$ 30k+' : 'R$ ' + (filtros.salarioMax / 1000).toFixed(1).replace('.0', '') + 'k' }}
+              </span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3">
+            <select
+              [(ngModel)]="filtros.sort"
+              (ngModelChange)="loadConcursos()"
+              aria-label="Ordenar concursos"
+              data-testid="sort-select"
+              class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 focus:border-brand-500 focus:outline-none"
+            >
+              <option value="recentes">Mais recentes</option>
+              <option value="maior_salario">Maior salário</option>
+              <option value="menor_salario">Menor salário</option>
+              <option value="mais_vagas">Mais vagas</option>
+              <option value="inscricao_proxima">Inscrição mais próxima</option>
+            </select>
+            <button
+              type="button"
+              (click)="resetFiltros()"
+              class="font-medium text-brand-600 hover:underline"
+            >
+              Limpar filtros
+            </button>
+          </div>
         </div>
       </div>
 
@@ -116,10 +166,38 @@ const UFS = [
         <div class="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
           Carregando editais monitorados...
         </div>
+
+        @if (hasMore()) {
+          <div class="flex justify-center pt-2">
+            <button
+              type="button"
+              (click)="loadMore()"
+              [disabled]="loadingMore()"
+              data-testid="load-more-btn"
+              class="rounded-xl border border-slate-300 bg-white px-6 py-2.5 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50"
+            >
+              {{ loadingMore() ? 'Carregando...' : 'Carregar mais concursos' }}
+            </button>
+          </div>
+        }
       } @else if (concursos().length === 0) {
         <div class="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
           Nenhum concurso corresponde aos filtros selecionados.
         </div>
+
+        @if (hasMore()) {
+          <div class="flex justify-center pt-2">
+            <button
+              type="button"
+              (click)="loadMore()"
+              [disabled]="loadingMore()"
+              data-testid="load-more-btn"
+              class="rounded-xl border border-slate-300 bg-white px-6 py-2.5 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50"
+            >
+              {{ loadingMore() ? 'Carregando...' : 'Carregar mais concursos' }}
+            </button>
+          </div>
+        }
       } @else {
         <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
           @for (c of concursos(); track c.id) {
@@ -236,6 +314,20 @@ const UFS = [
             </article>
           }
         </div>
+
+        @if (hasMore()) {
+          <div class="flex justify-center pt-2">
+            <button
+              type="button"
+              (click)="loadMore()"
+              [disabled]="loadingMore()"
+              data-testid="load-more-btn"
+              class="rounded-xl border border-slate-300 bg-white px-6 py-2.5 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50"
+            >
+              {{ loadingMore() ? 'Carregando...' : 'Carregar mais concursos' }}
+            </button>
+          </div>
+        }
       }
     </section>
 
@@ -259,6 +351,8 @@ export class ConcursoFeedComponent implements OnInit {
   readonly ufs = UFS;
   readonly concursos = signal<Concurso[]>([]);
   readonly loading = signal<boolean>(true);
+  readonly loadingMore = signal<boolean>(false);
+  readonly hasMore = signal<boolean>(false);
   readonly detailConcurso = signal<Concurso | null>(null);
   readonly selectedConcurso = signal<Concurso | null>(null);
   readonly versoes = signal<ConcursoVersao[]>([]);
@@ -271,6 +365,11 @@ export class ConcursoFeedComponent implements OnInit {
     banca: '',
     escolaridade: '',
     status: '',
+    salarioMin: 0,
+    salarioMax: 30000,
+    sort: 'recentes',
+    page: 0,
+    pageSize: 60,
   };
 
   async ngOnInit(): Promise<void> {
@@ -278,13 +377,37 @@ export class ConcursoFeedComponent implements OnInit {
   }
 
   async loadConcursos(): Promise<void> {
+    this.filtros.page = 0;
     this.loading.set(true);
     try {
-      const data = await this.supabase.listConcursos(this.filtros);
-      this.concursos.set(data);
+      const res = await this.supabase.listConcursos(this.filtros);
+      this.concursos.set(res.items);
+      this.hasMore.set(res.hasMore);
     } finally {
       this.loading.set(false);
     }
+  }
+
+  async loadMore(): Promise<void> {
+    this.filtros.page += 1;
+    this.loadingMore.set(true);
+    try {
+      const res = await this.supabase.listConcursos(this.filtros);
+      this.concursos.update((prev) => [...prev, ...res.items]);
+      this.hasMore.set(res.hasMore);
+    } finally {
+      this.loadingMore.set(false);
+    }
+  }
+
+  onSalarioMinChange(val: number): void {
+    this.filtros.salarioMin = Math.min(val, this.filtros.salarioMax);
+    void this.loadConcursos();
+  }
+
+  onSalarioMaxChange(val: number): void {
+    this.filtros.salarioMax = Math.max(val, this.filtros.salarioMin);
+    void this.loadConcursos();
   }
 
   resetFiltros(): void {
@@ -295,6 +418,11 @@ export class ConcursoFeedComponent implements OnInit {
       banca: '',
       escolaridade: '',
       status: '',
+      salarioMin: 0,
+      salarioMax: 30000,
+      sort: 'recentes',
+      page: 0,
+      pageSize: 60,
     };
     void this.loadConcursos();
   }

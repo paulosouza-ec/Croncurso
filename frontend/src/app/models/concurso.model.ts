@@ -91,6 +91,13 @@ export interface ScraperRun {
   finished_at: string | null;
 }
 
+export type OrdenacaoConcurso =
+  | 'recentes'
+  | 'maior_salario'
+  | 'menor_salario'
+  | 'mais_vagas'
+  | 'inscricao_proxima';
+
 export interface ConcursoFiltros {
   query: string;
   uf: string;
@@ -98,4 +105,9 @@ export interface ConcursoFiltros {
   banca: string;
   escolaridade: string;
   status: string;
+  salarioMin: number;
+  salarioMax: number;
+  sort: OrdenacaoConcurso;
+  page: number;
+  pageSize: number;
 }

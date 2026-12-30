@@ -218,16 +218,35 @@ export class SupabaseService {
     this.currentUser.set(null);
   }
 
-  async listConcursos(filtros: ConcursoFiltros): Promise<Concurso[]> {
+  async listConcursos(filtros: ConcursoFiltros): Promise<{ items: Concurso[]; hasMore: boolean }> {
+    const from = filtros.page * filtros.pageSize;
+    const to = from + filtros.pageSize - 1;
+
     if (!this.client) {
-      return this.filterDemoConcursos(filtros);
+      const all = this.filterDemoConcursos(filtros);
+      return { items: all.slice(from, to + 1), hasMore: to + 1 < all.length };
     }
 
-    let query = this.client
-      .from('concursos')
-      .select('*')
-      .order('updated_at', { ascending: false })
-      .limit(60);
+    let query = this.client.from('concursos').select('*');
+
+    switch (filtros.sort) {
+      case 'maior_salario':
+        query = query.order('remuneracao_max', { ascending: false, nullsFirst: false });
+        break;
+      case 'menor_salario':
+        query = query.order('remuneracao_min', { ascending: true, nullsFirst: false });
+        break;
+      case 'mais_vagas':
+        query = query.order('vagas_totais', { ascending: false, nullsFirst: false });
+        break;
+      case 'inscricao_proxima':
+        query = query.order('inscricao_fim', { ascending: true, nullsFirst: false });
+        break;
+      default:
+        query = query.order('updated_at', { ascending: false });
+    }
+
+    query = query.range(from, to);
 
     if (filtros.uf) {
       query = query.eq('uf', filtros.uf);
@@ -244,6 +263,12 @@ export class SupabaseService {
     if (filtros.escolaridade) {
       query = query.contains('escolaridade', [filtros.escolaridade]);
     }
+    if (filtros.salarioMin > 0) {
+      query = query.gte('remuneracao_max', filtros.salarioMin);
+    }
+    if (filtros.salarioMax < 30000) {
+      query = query.lte('remuneracao_min', filtros.salarioMax);
+    }
     if (filtros.query.trim()) {
       const term = filtros.query.trim();
       query = query.or(`titulo.ilike.%${term}%,orgao.ilike.%${term}%,banca.ilike.%${term}%`);
@@ -253,7 +278,8 @@ export class SupabaseService {
     if (error) {
       throw error;
     }
-    return (data as Concurso[]) ?? [];
+    const items = (data as Concurso[]) ?? [];
+    return { items, hasMore: items.length === filtros.pageSize };
   }
 
   async listVersoes(concursoId: string): Promise<ConcursoVersao[]> {
@@ -402,7 +428,7 @@ export class SupabaseService {
 
   private filterDemoConcursos(filtros: ConcursoFiltros): Concurso[] {
     const q = filtros.query.trim().toLowerCase();
-    return DEMO_CONCURSOS.filter((c) => {
+    const filtered = DEMO_CONCURSOS.filter((c) => {
       if (filtros.uf && c.uf !== filtros.uf) return false;
       if (filtros.esfera && c.esfera !== filtros.esfera) return false;
       if (filtros.status && c.status !== filtros.status) return false;
@@ -412,11 +438,32 @@ export class SupabaseService {
       if (filtros.escolaridade && !c.escolaridade.includes(filtros.escolaridade)) {
         return false;
       }
+      if (filtros.salarioMin > 0 && (c.remuneracao_max ?? 0) < filtros.salarioMin) {
+        return false;
+      }
+      if (filtros.salarioMax < 30000 && (c.remuneracao_min ?? Number.MAX_SAFE_INTEGER) > filtros.salarioMax) {
+        return false;
+      }
       if (q) {
         const hay = `${c.titulo} ${c.orgao} ${c.banca ?? ''} ${c.resumo_ia ?? ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
+    });
+
+    return [...filtered].sort((a, b) => {
+      switch (filtros.sort) {
+        case 'maior_salario':
+          return (b.remuneracao_max ?? 0) - (a.remuneracao_max ?? 0);
+        case 'menor_salario':
+          return (a.remuneracao_min ?? Number.MAX_SAFE_INTEGER) - (b.remuneracao_min ?? Number.MAX_SAFE_INTEGER);
+        case 'mais_vagas':
+          return (b.vagas_totais ?? 0) - (a.vagas_totais ?? 0);
+        case 'inscricao_proxima':
+          return (a.inscricao_fim ?? '9999-12-31').localeCompare(b.inscricao_fim ?? '9999-12-31');
+        default:
+          return b.updated_at.localeCompare(a.updated_at);
+      }
     });
   }
 }

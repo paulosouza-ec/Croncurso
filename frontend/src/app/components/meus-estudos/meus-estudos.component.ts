@@ -36,31 +36,31 @@ const STATUS_OPTIONS: StatusMeta[] = [
   {
     value: 'vou_prestar',
     label: 'Vou prestar',
-    badgeClass: 'bg-slate-100 text-slate-700 border-slate-200',
-    columnBorderClass: 'border-t-slate-400',
+    badgeClass: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700',
+    columnBorderClass: 'border-t-slate-400 dark:border-t-slate-500',
   },
   {
     value: 'isencao_solicitada',
     label: 'Isenção solicitada',
-    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800/70',
     columnBorderClass: 'border-t-amber-500',
   },
   {
     value: 'inscrito',
     label: 'Inscrito',
-    badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+    badgeClass: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800/70',
     columnBorderClass: 'border-t-indigo-500',
   },
   {
     value: 'estudando',
     label: 'Estudando',
-    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/70',
     columnBorderClass: 'border-t-emerald-500',
   },
   {
     value: 'realizado',
     label: 'Realizado',
-    badgeClass: 'bg-purple-50 text-purple-700 border-purple-200',
+    badgeClass: 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800/70',
     columnBorderClass: 'border-t-purple-500',
   },
 ];
@@ -86,9 +86,9 @@ const QUICK_TASK_SUGGESTIONS = [
   ],
   template: `
     @if (!isDemoMode() && !currentUser()) {
-      <div class="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-        <h2 class="text-base font-bold text-slate-900">Faça login para acessar Meus Estudos</h2>
-        <p class="mt-1 text-xs text-slate-500">
+      <div class="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Faça login para acessar Meus Estudos</h2>
+        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
           Organize seus concursos, checklist de matérias, prazos de prova e anotações com segurança.
         </p>
         <button
@@ -104,8 +104,8 @@ const QUICK_TASK_SUGGESTIONS = [
         <!-- Cabeçalho -->
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h2 class="text-lg font-bold text-slate-900">Meus Estudos &amp; Planejamento</h2>
-            <p class="text-xs text-slate-500">
+            <h2 class="text-lg font-bold text-slate-900 dark:text-slate-100">Meus Estudos &amp; Planejamento</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">
               Acompanhe prazos, status de inscrição, checklist de preparação e anotações por edital.
             </p>
           </div>
@@ -115,7 +115,7 @@ const QUICK_TASK_SUGGESTIONS = [
               <button
                 type="button"
                 (click)="exportAllIcs()"
-                class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                 title="Baixar arquivo de calendário com todas as inscrições e provas"
               >
                 📅 Exportar Agenda (.ics)
@@ -123,7 +123,7 @@ const QUICK_TASK_SUGGESTIONS = [
               <button
                 type="button"
                 (click)="exportCsv()"
-                class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                 title="Exportar planilha CSV com seus concursos salvos"
               >
                 ⬇ Exportar CSV
@@ -133,7 +133,7 @@ const QUICK_TASK_SUGGESTIONS = [
         </div>
 
         @if (errorMessage()) {
-          <div class="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700">
+          <div class="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700 dark:border-red-900/70 dark:bg-red-950/50 dark:text-red-300">
             <span>{{ errorMessage() }}</span>
             <button type="button" (click)="errorMessage.set('')" class="font-semibold hover:underline">
               Fechar
@@ -144,47 +144,47 @@ const QUICK_TASK_SUGGESTIONS = [
         <!-- Cards de Resumo (KPIs) -->
         @if (itens().length > 0) {
           <div class="grid grid-cols-2 gap-3 lg:grid-cols-5">
-            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <span class="block text-[11px] font-medium text-slate-500">Total Salvos</span>
-              <span class="mt-1 block text-2xl font-bold text-slate-900 tabular-nums">
+            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+              <span class="block text-[11px] font-medium text-slate-500 dark:text-slate-400">Total Salvos</span>
+              <span class="mt-1 block text-2xl font-bold text-slate-900 tabular-nums dark:text-slate-100">
                 {{ summary().total }}
               </span>
             </div>
-            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <span class="block text-[11px] font-medium text-slate-500">Inscrição Pendente</span>
-              <span class="mt-1 block text-2xl font-bold text-amber-600 tabular-nums">
+            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+              <span class="block text-[11px] font-medium text-slate-500 dark:text-slate-400">Inscrição Pendente</span>
+              <span class="mt-1 block text-2xl font-bold text-amber-600 tabular-nums dark:text-amber-400">
                 {{ summary().pendentes }}
               </span>
             </div>
-            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <span class="block text-[11px] font-medium text-slate-500">Inscritos / Estudando</span>
-              <span class="mt-1 block text-2xl font-bold text-emerald-600 tabular-nums">
+            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+              <span class="block text-[11px] font-medium text-slate-500 dark:text-slate-400">Inscritos / Estudando</span>
+              <span class="mt-1 block text-2xl font-bold text-emerald-600 tabular-nums dark:text-emerald-400">
                 {{ summary().ativos }}
               </span>
             </div>
-            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <span class="block text-[11px] font-medium text-slate-500">Provas Realizadas</span>
-              <span class="mt-1 block text-2xl font-bold text-purple-600 tabular-nums">
+            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+              <span class="block text-[11px] font-medium text-slate-500 dark:text-slate-400">Provas Realizadas</span>
+              <span class="mt-1 block text-2xl font-bold text-purple-600 tabular-nums dark:text-purple-400">
                 {{ summary().realizados }}
               </span>
             </div>
-            <div class="col-span-2 lg:col-span-1 rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4 shadow-sm">
-              <span class="block text-[11px] font-semibold text-indigo-700">Próxima Prova</span>
+            <div class="col-span-2 lg:col-span-1 rounded-2xl border border-indigo-200 bg-indigo-50/70 p-4 shadow-sm dark:border-indigo-800/70 dark:bg-indigo-950/40">
+              <span class="block text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">Próxima Prova</span>
               @if (summary().proximaProva; as prox) {
-                <span class="mt-1 block text-sm font-bold text-indigo-950 truncate" [title]="prox.titulo">
+                <span class="mt-1 block text-sm font-bold text-indigo-950 truncate dark:text-indigo-100" [title]="prox.titulo">
                   {{ prox.label }}
                 </span>
-                <span class="mt-0.5 block text-[11px] text-indigo-700 truncate">
+                <span class="mt-0.5 block text-[11px] text-indigo-700 truncate dark:text-indigo-300">
                   {{ prox.titulo }}
                 </span>
               } @else {
-                <span class="mt-1 block text-sm font-semibold text-indigo-900">Nenhuma agendada</span>
+                <span class="mt-1 block text-sm font-semibold text-indigo-900 dark:text-indigo-200">Nenhuma agendada</span>
               }
             </div>
           </div>
 
           <!-- Barra de Filtros, Busca, Ordenação e Alternância Cards/Kanban -->
-          <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+          <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3 dark:border-slate-800 dark:bg-slate-900">
             <!-- Chips de Status -->
             <div class="flex flex-wrap items-center gap-1.5">
               <button
@@ -193,8 +193,8 @@ const QUICK_TASK_SUGGESTIONS = [
                 class="rounded-full px-3 py-1 text-xs font-semibold transition"
                 [ngClass]="
                   statusFilter() === 'todos'
-                    ? 'bg-slate-900 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
                 "
               >
                 Todos ({{ itens().length }})
@@ -207,7 +207,7 @@ const QUICK_TASK_SUGGESTIONS = [
                   [ngClass]="
                     statusFilter() === opt.value
                       ? 'bg-brand-600 text-white'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
                   "
                 >
                   {{ opt.label }} ({{ countByStatus(opt.value) }})
@@ -215,20 +215,20 @@ const QUICK_TASK_SUGGESTIONS = [
               }
             </div>
 
-            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 dark:border-slate-800">
               <div class="flex flex-1 flex-wrap items-center gap-2 min-w-[240px]">
                 <input
                   type="text"
                   [ngModel]="searchTerm()"
                   (ngModelChange)="searchTerm.set($event)"
                   placeholder="Filtrar por órgão, cargo, banca ou anotação..."
-                  class="flex-1 min-w-[200px] rounded-lg border border-slate-300 px-3 py-1.5 text-xs focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                  class="flex-1 min-w-[200px] rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-400"
                 />
                 <select
                   [ngModel]="sortBy()"
                   (ngModelChange)="sortBy.set($event)"
                   aria-label="Ordenar Meus Estudos"
-                  class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-brand-500 focus:outline-none"
+                  class="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-brand-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                 >
                   <option value="proxima_prova">Próxima prova</option>
                   <option value="inscricao_proxima">Inscrição mais próxima</option>
@@ -237,15 +237,15 @@ const QUICK_TASK_SUGGESTIONS = [
                 </select>
               </div>
 
-              <div class="flex items-center gap-1 rounded-lg bg-slate-100 p-0.5 text-xs">
+              <div class="flex items-center gap-1 rounded-lg bg-slate-100 p-0.5 text-xs dark:bg-slate-800">
                 <button
                   type="button"
                   (click)="viewMode.set('cards')"
                   class="rounded-md px-2.5 py-1 font-semibold transition"
                   [ngClass]="
                     viewMode() === 'cards'
-                      ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-950 dark:text-slate-100'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
                   "
                 >
                   Cards
@@ -256,8 +256,8 @@ const QUICK_TASK_SUGGESTIONS = [
                   class="rounded-md px-2.5 py-1 font-semibold transition"
                   [ngClass]="
                     viewMode() === 'kanban'
-                      ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-white text-slate-900 shadow-sm dark:bg-slate-950 dark:text-slate-100'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
                   "
                 >
                   Kanban
@@ -268,14 +268,14 @@ const QUICK_TASK_SUGGESTIONS = [
         }
 
         @if (loading()) {
-          <div class="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+          <div class="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
             Carregando seu planejamento de estudos...
           </div>
         } @else if (itens().length === 0) {
-          <div class="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center space-y-3">
+          <div class="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center space-y-3 dark:border-slate-700 dark:bg-slate-900">
             <div class="text-3xl">📚</div>
-            <h3 class="text-sm font-bold text-slate-900">Nenhum concurso salvo ainda</h3>
-            <p class="mx-auto max-w-sm text-xs text-slate-500">
+            <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100">Nenhum concurso salvo ainda</h3>
+            <p class="mx-auto max-w-sm text-xs text-slate-500 dark:text-slate-400">
               Explore o Feed de Concursos e clique em <strong>☆ Salvar</strong> nos editais do seu interesse para acompanhar prazos, matérias e anotações aqui.
             </p>
             <button
@@ -287,12 +287,12 @@ const QUICK_TASK_SUGGESTIONS = [
             </button>
           </div>
         } @else if (filteredItens().length === 0) {
-          <div class="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-xs text-slate-500 space-y-2">
+          <div class="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-xs text-slate-500 space-y-2 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
             <p>Nenhum concurso corresponde ao filtro atual.</p>
             <button
               type="button"
               (click)="resetLocalFilters()"
-              class="font-semibold text-brand-600 hover:underline"
+              class="font-semibold text-brand-600 hover:underline dark:text-indigo-400"
             >
               Limpar busca e filtro de status
             </button>
@@ -303,18 +303,18 @@ const QUICK_TASK_SUGGESTIONS = [
             <div class="grid min-w-[960px] grid-cols-5 gap-3">
               @for (col of statusOptions; track col.value) {
                 <div
-                  class="flex flex-col rounded-2xl border border-slate-200 border-t-4 bg-slate-100/70 p-3 space-y-2.5"
+                  class="flex flex-col rounded-2xl border border-slate-200 border-t-4 bg-slate-100/70 p-3 space-y-2.5 dark:border-slate-800 dark:bg-slate-900/70"
                   [ngClass]="col.columnBorderClass"
                 >
                   <div class="flex items-center justify-between px-1">
-                    <h3 class="text-xs font-bold text-slate-800">{{ col.label }}</h3>
-                    <span class="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-slate-600 shadow-sm">
+                    <h3 class="text-xs font-bold text-slate-800 dark:text-slate-100">{{ col.label }}</h3>
+                    <span class="rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-slate-600 shadow-sm dark:bg-slate-800 dark:text-slate-300">
                       {{ getKanbanItems(col.value).length }}
                     </span>
                   </div>
 
                   @if (getKanbanItems(col.value).length === 0) {
-                    <div class="rounded-xl border border-dashed border-slate-300/80 p-4 text-center text-[11px] text-slate-400">
+                    <div class="rounded-xl border border-dashed border-slate-300/80 p-4 text-center text-[11px] text-slate-400 dark:border-slate-700 dark:text-slate-500">
                       Nenhum edital nesta etapa
                     </div>
                   }
@@ -322,23 +322,23 @@ const QUICK_TASK_SUGGESTIONS = [
                   @for (item of getKanbanItems(col.value); track item.id) {
                     @let prova = getProvaInfo(item.concurso?.data_prova);
                     @let progress = getChecklistProgress(item);
-                    <article class="rounded-xl border border-slate-200 bg-white p-3 shadow-sm space-y-2">
+                    <article class="rounded-xl border border-slate-200 bg-white p-3 shadow-sm space-y-2 dark:border-slate-800 dark:bg-slate-900">
                       <div class="flex items-start justify-between gap-1.5">
                         <button
                           type="button"
                           (click)="openDetails(item)"
-                          class="text-left text-xs font-bold text-slate-900 hover:text-brand-600 leading-snug"
+                          class="text-left text-xs font-bold text-slate-900 hover:text-brand-600 leading-snug dark:text-slate-100 dark:hover:text-indigo-400"
                         >
                           {{ item.concurso?.titulo || 'Concurso salvo' }}
                         </button>
                         @if (item.concurso?.status === 'retificado') {
-                          <span class="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-800">
+                          <span class="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
                             Retif.
                           </span>
                         }
                       </div>
 
-                      <p class="text-[11px] text-slate-500 truncate">
+                      <p class="text-[11px] text-slate-500 truncate dark:text-slate-400">
                         {{ item.concurso?.orgao }} • {{ item.concurso?.uf || 'BR' }}
                       </p>
 
@@ -349,7 +349,7 @@ const QUICK_TASK_SUGGESTIONS = [
                           </span>
                         }
                         @if (progress.total > 0) {
-                          <span class="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700">
+                          <span class="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                             ✓ {{ progress.done }}/{{ progress.total }}
                           </span>
                         }
@@ -359,7 +359,7 @@ const QUICK_TASK_SUGGESTIONS = [
                         [ngModel]="item.status_candidato"
                         (ngModelChange)="atualizarStatus(item, $event)"
                         aria-label="Mover status"
-                        class="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 focus:border-brand-500 focus:outline-none"
+                        class="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-700 focus:border-brand-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                       >
                         @for (opt of statusOptions; track opt.value) {
                           <option [value]="opt.value">{{ opt.label }}</option>
@@ -382,13 +382,13 @@ const QUICK_TASK_SUGGESTIONS = [
               @let isChecklistOpen = expandedChecklistIds().has(item.concurso_id);
 
               <article
-                class="flex flex-col rounded-2xl border bg-white p-5 shadow-sm space-y-4 transition"
+                class="flex flex-col rounded-2xl border bg-white p-5 shadow-sm space-y-4 transition dark:bg-slate-900"
                 [ngClass]="
                   insc.urgency === 'critical' || prova.urgency === 'critical'
-                    ? 'border-red-300 ring-1 ring-red-100'
+                    ? 'border-red-300 ring-1 ring-red-100 dark:border-red-800 dark:ring-red-950/60'
                     : item.concurso?.status === 'retificado'
-                      ? 'border-amber-200'
-                      : 'border-slate-200'
+                      ? 'border-amber-200 dark:border-amber-800/70'
+                      : 'border-slate-200 dark:border-slate-800'
                 "
               >
                 <!-- Cabeçalho do Card -->
@@ -402,7 +402,7 @@ const QUICK_TASK_SUGGESTIONS = [
                         {{ getStatusMeta(item.status_candidato).label }}
                       </span>
                       @if (item.concurso?.uf) {
-                        <span class="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700">
+                        <span class="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
                           {{ item.concurso?.uf }}
                         </span>
                       }
@@ -410,7 +410,7 @@ const QUICK_TASK_SUGGESTIONS = [
                         <button
                           type="button"
                           (click)="openTimeline(item)"
-                          class="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-200"
+                          class="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-200 dark:bg-amber-950/70 dark:text-amber-300 dark:hover:bg-amber-900/70"
                           title="Clique para ver o que mudou na retificação"
                         >
                           ⚠ Retificado — ver mudanças
@@ -418,13 +418,13 @@ const QUICK_TASK_SUGGESTIONS = [
                       }
                     </div>
 
-                    <h3 class="text-sm font-bold text-slate-900 leading-snug">
+                    <h3 class="text-sm font-bold text-slate-900 leading-snug dark:text-slate-100">
                       {{ item.concurso?.titulo || 'Concurso salvo' }}
                     </h3>
-                    <p class="text-xs text-slate-500">
+                    <p class="text-xs text-slate-500 dark:text-slate-400">
                       {{ item.concurso?.orgao }}
                       @if (item.concurso?.banca) {
-                        • Banca: <strong class="text-slate-700">{{ item.concurso?.banca }}</strong>
+                        • Banca: <strong class="text-slate-700 dark:text-slate-200">{{ item.concurso?.banca }}</strong>
                       }
                     </p>
                   </div>
@@ -443,7 +443,7 @@ const QUICK_TASK_SUGGESTIONS = [
                         <button
                           type="button"
                           (click)="confirmRemoveId.set(null)"
-                          class="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50"
+                          class="rounded-lg border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                         >
                           Cancelar
                         </button>
@@ -452,7 +452,7 @@ const QUICK_TASK_SUGGESTIONS = [
                       <button
                         type="button"
                         (click)="confirmRemoveId.set(item.concurso_id)"
-                        class="rounded-lg border border-red-200 px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
+                        class="rounded-lg border border-red-200 px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-50 dark:border-red-900/70 dark:text-red-400 dark:hover:bg-red-950/50"
                       >
                         Remover
                       </button>
@@ -463,11 +463,11 @@ const QUICK_TASK_SUGGESTIONS = [
                 <!-- Status + Prazos com Contagem Regressiva -->
                 <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-3 text-xs">
                   <div>
-                    <label class="block font-medium text-slate-600 mb-1">Meu Status</label>
+                    <label class="block font-medium text-slate-600 mb-1 dark:text-slate-300">Meu Status</label>
                     <select
                       [ngModel]="item.status_candidato"
                       (ngModelChange)="atualizarStatus(item, $event)"
-                      class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-800 focus:border-brand-500 focus:outline-none"
+                      class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-800 focus:border-brand-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                     >
                       @for (opt of statusOptions; track opt.value) {
                         <option [value]="opt.value">{{ opt.label }}</option>
@@ -475,9 +475,9 @@ const QUICK_TASK_SUGGESTIONS = [
                     </select>
                   </div>
 
-                  <div class="rounded-xl bg-slate-50 px-3 py-2 flex flex-col justify-center gap-0.5">
+                  <div class="rounded-xl bg-slate-50 px-3 py-2 flex flex-col justify-center gap-0.5 dark:bg-slate-800/70">
                     <span class="text-[11px] text-slate-400">Fim das Inscrições</span>
-                    <span class="font-bold text-slate-800">
+                    <span class="font-bold text-slate-800 dark:text-slate-100">
                       {{ item.concurso?.inscricao_fim ? (item.concurso?.inscricao_fim | date: 'dd/MM/yyyy') : 'Consultar' }}
                     </span>
                     <span
@@ -488,9 +488,9 @@ const QUICK_TASK_SUGGESTIONS = [
                     </span>
                   </div>
 
-                  <div class="rounded-xl bg-slate-50 px-3 py-2 flex flex-col justify-center gap-0.5">
+                  <div class="rounded-xl bg-slate-50 px-3 py-2 flex flex-col justify-center gap-0.5 dark:bg-slate-800/70">
                     <span class="text-[11px] text-slate-400">Data da Prova</span>
-                    <span class="font-bold text-slate-800">
+                    <span class="font-bold text-slate-800 dark:text-slate-100">
                       {{ item.concurso?.data_prova ? (item.concurso?.data_prova | date: 'dd/MM/yyyy') : 'A definir' }}
                     </span>
                     <span
@@ -503,30 +503,30 @@ const QUICK_TASK_SUGGESTIONS = [
                 </div>
 
                 <!-- Checklist de Preparação / Matérias -->
-                <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-3 space-y-2.5">
+                <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-3 space-y-2.5 dark:border-slate-800 dark:bg-slate-800/50">
                   <button
                     type="button"
                     (click)="toggleChecklistPanel(item.concurso_id)"
                     class="flex w-full items-center justify-between gap-2 text-left"
                   >
                     <div class="flex items-center gap-2">
-                      <span class="text-xs font-bold text-slate-800">
+                      <span class="text-xs font-bold text-slate-800 dark:text-slate-100">
                         Checklist de Preparação
                       </span>
-                      <span class="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-600 border border-slate-200">
+                      <span class="rounded-full bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-600 border border-slate-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
                         {{ progress.done }}/{{ progress.total }}
                         @if (progress.total > 0) {
                           • {{ progress.percent }}%
                         }
                       </span>
                     </div>
-                    <span class="text-[11px] font-semibold text-brand-600">
+                    <span class="text-[11px] font-semibold text-brand-600 dark:text-indigo-400">
                       {{ isChecklistOpen ? 'Recolher ▲' : 'Gerenciar ▼' }}
                     </span>
                   </button>
 
                   <!-- Barra de progresso -->
-                  <div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                  <div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
                     <div
                       class="h-full rounded-full bg-emerald-500 transition-all duration-300"
                       [style.width.%]="progress.percent"
@@ -536,13 +536,13 @@ const QUICK_TASK_SUGGESTIONS = [
                   @if (isChecklistOpen) {
                     <div class="space-y-2 pt-1">
                       @if (tasks.length === 0) {
-                        <p class="text-[11px] text-slate-500">
+                        <p class="text-[11px] text-slate-500 dark:text-slate-400">
                           Adicione etapas ou matérias abaixo para acompanhar seu avanço neste edital.
                         </p>
                       } @else {
                         <ul class="space-y-1.5">
                           @for (task of tasks; track task.id) {
-                            <li class="flex items-center justify-between gap-2 rounded-lg bg-white px-2.5 py-1.5 border border-slate-200/80">
+                            <li class="flex items-center justify-between gap-2 rounded-lg bg-white px-2.5 py-1.5 border border-slate-200/80 dark:border-slate-700 dark:bg-slate-900">
                               <label class="flex flex-1 items-center gap-2 text-xs cursor-pointer min-w-0">
                                 <input
                                   type="checkbox"
@@ -554,8 +554,8 @@ const QUICK_TASK_SUGGESTIONS = [
                                   class="truncate"
                                   [ngClass]="
                                     task.concluido
-                                      ? 'text-slate-400 line-through'
-                                      : 'text-slate-800'
+                                      ? 'text-slate-400 line-through dark:text-slate-500'
+                                      : 'text-slate-800 dark:text-slate-100'
                                   "
                                 >
                                   {{ task.texto }}
@@ -564,7 +564,7 @@ const QUICK_TASK_SUGGESTIONS = [
                               <button
                                 type="button"
                                 (click)="removeTask(item, task.id)"
-                                class="text-slate-400 hover:text-red-600 text-xs px-1"
+                                class="text-slate-400 hover:text-red-600 text-xs px-1 dark:hover:text-red-400"
                                 aria-label="Remover tarefa"
                               >
                                 ✕
@@ -582,7 +582,7 @@ const QUICK_TASK_SUGGESTIONS = [
                           (ngModelChange)="setDraftTask(item.concurso_id, $event)"
                           (keyup.enter)="addTask(item)"
                           placeholder="Nova matéria ou tarefa..."
-                          class="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs focus:border-brand-500 focus:outline-none"
+                          class="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-brand-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-400"
                         />
                         <button
                           type="button"
@@ -600,7 +600,7 @@ const QUICK_TASK_SUGGESTIONS = [
                           <button
                             type="button"
                             (click)="addTask(item, sug)"
-                            class="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-600 hover:border-brand-500 hover:text-brand-600"
+                            class="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-600 hover:border-brand-500 hover:text-brand-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-400 dark:hover:text-indigo-300"
                           >
                             + {{ sug }}
                           </button>
@@ -613,18 +613,18 @@ const QUICK_TASK_SUGGESTIONS = [
                 <!-- Anotações de estudo com feedback de salvamento -->
                 <div class="space-y-1.5">
                   <div class="flex items-center justify-between gap-2">
-                    <label class="text-xs font-medium text-slate-600">Anotações de estudo</label>
+                    <label class="text-xs font-medium text-slate-600 dark:text-slate-300">Anotações de estudo</label>
                     <div class="flex items-center gap-2 text-[11px]">
                       @if (saveState()[item.concurso_id] === 'saving') {
                         <span class="text-slate-400">Salvando...</span>
                       } @else if (saveState()[item.concurso_id] === 'saved') {
-                        <span class="font-semibold text-emerald-600">Salvo ✓</span>
+                        <span class="font-semibold text-emerald-600 dark:text-emerald-400">Salvo ✓</span>
                       }
                       @if (isNoteDirty(item)) {
                         <button
                           type="button"
                           (click)="saveNotes(item)"
-                          class="font-semibold text-brand-600 hover:underline"
+                          class="font-semibold text-brand-600 hover:underline dark:text-indigo-400"
                         >
                           Salvar notas
                         </button>
@@ -637,19 +637,19 @@ const QUICK_TASK_SUGGESTIONS = [
                     (ngModelChange)="setDraftNote(item.concurso_id, $event)"
                     (blur)="saveNotes(item)"
                     placeholder="Ex: Focar em Direito Administrativo, revisar provas anteriores da banca..."
-                    class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+                    class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-400"
                   ></textarea>
                 </div>
 
                 <!-- Barra de Ações Rápidas -->
-                <div class="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                <div class="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
                   <div class="flex flex-wrap items-center gap-2 text-xs font-medium">
                     @if (item.concurso?.pdf_url) {
                       <a
                         [href]="item.concurso?.pdf_url"
                         target="_blank"
                         rel="noopener noreferrer"
-                        class="text-brand-600 hover:underline"
+                        class="text-brand-600 hover:underline dark:text-indigo-400"
                       >
                         Edital PDF ↗
                       </a>
@@ -659,7 +659,7 @@ const QUICK_TASK_SUGGESTIONS = [
                         [href]="item.concurso?.source_url"
                         target="_blank"
                         rel="noopener noreferrer"
-                        class="text-slate-600 hover:underline"
+                        class="text-slate-600 hover:underline dark:text-slate-400"
                       >
                         Página Oficial ↗
                       </a>
@@ -672,7 +672,7 @@ const QUICK_TASK_SUGGESTIONS = [
                         [href]="gcalUrl"
                         target="_blank"
                         rel="noopener noreferrer"
-                        class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                        class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                         title="Adicionar próxima data ao Google Calendar"
                       >
                         + Google Agenda
@@ -682,7 +682,7 @@ const QUICK_TASK_SUGGESTIONS = [
                       <button
                         type="button"
                         (click)="exportItemIcs(item)"
-                        class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                        class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                         title="Baixar datas deste concurso em .ics"
                       >
                         .ics
@@ -692,14 +692,14 @@ const QUICK_TASK_SUGGESTIONS = [
                       <button
                         type="button"
                         (click)="openDetails(item)"
-                        class="rounded-lg bg-brand-50 px-2.5 py-1.5 text-[11px] font-semibold text-brand-700 hover:bg-indigo-100"
+                        class="rounded-lg bg-brand-50 px-2.5 py-1.5 text-[11px] font-semibold text-brand-700 hover:bg-indigo-100 dark:bg-indigo-950/70 dark:text-indigo-300 dark:hover:bg-indigo-900/70"
                       >
                         Ver Cargos
                       </button>
                       <button
                         type="button"
                         (click)="openTimeline(item)"
-                        class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                        class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                       >
                         Histórico
                       </button>
@@ -886,15 +886,15 @@ export class MeusEstudosComponent {
   deadlineBadgeClass(urgency: DeadlineInfo['urgency']): string {
     switch (urgency) {
       case 'critical':
-        return 'bg-red-100 text-red-700';
+        return 'bg-red-100 text-red-700 dark:bg-red-950/70 dark:text-red-300';
       case 'warning':
-        return 'bg-amber-100 text-amber-800';
+        return 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300';
       case 'normal':
-        return 'bg-emerald-50 text-emerald-700';
+        return 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300';
       case 'past':
-        return 'bg-slate-200 text-slate-600';
+        return 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400';
       default:
-        return 'bg-slate-100 text-slate-500';
+        return 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400';
     }
   }
 

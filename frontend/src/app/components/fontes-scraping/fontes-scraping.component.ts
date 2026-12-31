@@ -11,20 +11,20 @@ import { SupabaseService } from '../../services/supabase.service';
   template: `
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <!-- Formulário para adicionar novo site -->
-      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h3 class="text-base font-bold text-slate-900">Adicionar Site de Concursos</h3>
-        <p class="mt-1 text-xs text-slate-500">
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">Adicionar Site de Concursos</h3>
+        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
           Cadastre portais ou páginas de bancas para coleta automática no próximo ciclo do worker.
         </p>
 
-        <div class="mt-3 rounded-xl border border-sky-200 bg-sky-50/70 p-3 text-[11px] text-sky-900 leading-relaxed">
+        <div class="mt-3 rounded-xl border border-sky-200 bg-sky-50/70 p-3 text-[11px] text-sky-900 leading-relaxed dark:border-sky-800/70 dark:bg-sky-950/40 dark:text-sky-200">
           <strong>Anti-duplicidade em 3 camadas:</strong> URL canônica normalizada, PDF oficial
           idêntico e comparação inteligente de órgão (com siglas), UF, banca, datas, vagas e cargos.
         </div>
 
         @if (!isDemoMode() && !currentUser()) {
-          <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 text-center">
-            <p class="text-xs text-slate-600">
+          <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 text-center dark:border-slate-700 dark:bg-slate-800/60">
+            <p class="text-xs text-slate-600 dark:text-slate-300">
               Faça login para cadastrar novos sites e gerenciar suas fontes.
             </p>
             <button
@@ -38,7 +38,7 @@ import { SupabaseService } from '../../services/supabase.service';
         } @else {
           <form class="mt-4 space-y-3" (ngSubmit)="adicionarFonte()">
             <div>
-              <label class="mb-1 block text-xs font-medium text-slate-700">Nome do site</label>
+              <label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">Nome do site</label>
               <input
                 type="text"
                 required
@@ -46,12 +46,12 @@ import { SupabaseService } from '../../services/supabase.service';
                 name="nome"
                 placeholder="Ex: Folha Dirigida / CEBRASPE"
                 data-testid="fonte-nome-input"
-                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
+                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-400"
               />
             </div>
 
             <div>
-              <label class="mb-1 block text-xs font-medium text-slate-700">URL da listagem de concursos</label>
+              <label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">URL da listagem de concursos</label>
               <input
                 type="url"
                 required
@@ -59,21 +59,21 @@ import { SupabaseService } from '../../services/supabase.service';
                 name="url"
                 placeholder="https://exemplo.com.br/concursos/"
                 data-testid="fonte-url-input"
-                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
+                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-400"
               />
             </div>
 
             <button
               type="button"
               (click)="showAdvanced.set(!showAdvanced())"
-              class="text-xs font-semibold text-brand-600 hover:underline"
+              class="text-xs font-semibold text-brand-600 hover:underline dark:text-indigo-400"
             >
               {{ showAdvanced() ? 'Ocultar seletores CSS' : '+ Configuração avançada (seletores CSS opcionais)' }}
             </button>
 
             @if (showAdvanced()) {
-              <div class="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <p class="text-[11px] text-slate-500">
+              <div class="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/60">
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">
                   Deixe em branco para usar detecção automática + fallback com IA.
                 </p>
                 <input
@@ -81,21 +81,21 @@ import { SupabaseService } from '../../services/supabase.service';
                   [(ngModel)]="cssCardSelector"
                   name="cssCardSelector"
                   placeholder="Card (ex: article.edital-card)"
-                  class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs focus:border-brand-500 focus:outline-none"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-brand-500 focus:outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-400"
                 />
                 <input
                   type="text"
                   [(ngModel)]="cssLinkSelector"
                   name="cssLinkSelector"
                   placeholder="Link (ex: a.titulo-link)"
-                  class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs focus:border-brand-500 focus:outline-none"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-brand-500 focus:outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-400"
                 />
                 <input
                   type="text"
                   [(ngModel)]="cssTituloSelector"
                   name="cssTituloSelector"
                   placeholder="Título (ex: h2, h3)"
-                  class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs focus:border-brand-500 focus:outline-none"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-brand-500 focus:outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-400"
                 />
                 <div class="grid grid-cols-2 gap-2">
                   <input
@@ -103,27 +103,27 @@ import { SupabaseService } from '../../services/supabase.service';
                     [(ngModel)]="cssResumoSelector"
                     name="cssResumoSelector"
                     placeholder="Resumo (ex: .resumo)"
-                    class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs focus:border-brand-500 focus:outline-none"
+                    class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-brand-500 focus:outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-400"
                   />
                   <input
                     type="text"
                     [(ngModel)]="cssUfSelector"
                     name="cssUfSelector"
                     placeholder="UF (ex: .uf)"
-                    class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs focus:border-brand-500 focus:outline-none"
+                    class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-brand-500 focus:outline-none dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-400"
                   />
                 </div>
               </div>
             }
 
             @if (errorMsg()) {
-              <div class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+              <div class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/70 dark:bg-red-950/50 dark:text-red-300">
                 {{ errorMsg() }}
               </div>
             }
 
             @if (successMsg()) {
-              <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+              <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700 dark:border-emerald-900/70 dark:bg-emerald-950/50 dark:text-emerald-300">
                 {{ successMsg() }}
               </div>
             }
@@ -141,20 +141,20 @@ import { SupabaseService } from '../../services/supabase.service';
       </div>
 
       <!-- Lista de sites cadastrados -->
-      <div class="lg:col-span-2 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div class="lg:col-span-2 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
         <div class="flex items-center justify-between gap-2">
           <div>
-            <h3 class="text-base font-bold text-slate-900">
+            <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">
               Fontes Monitoradas ({{ fontes().length }})
             </h3>
-            <p class="text-xs text-slate-500">
+            <p class="text-xs text-slate-500 dark:text-slate-400">
               URLs repetidas são bloqueadas automaticamente no cadastro.
             </p>
           </div>
           <button
             type="button"
             (click)="loadFontes()"
-            class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
           >
             Atualizar
           </button>
@@ -162,31 +162,31 @@ import { SupabaseService } from '../../services/supabase.service';
 
         <div class="mt-4 space-y-3">
           @for (fonte of fontes(); track fonte.id) {
-            <div class="rounded-xl border border-slate-200 p-4 hover:bg-slate-50/60 transition">
+            <div class="rounded-xl border border-slate-200 p-4 hover:bg-slate-50/60 transition dark:border-slate-800 dark:hover:bg-slate-800/40">
               <div class="flex flex-wrap items-start justify-between gap-3">
                 <div class="min-w-0 flex-1">
                   <div class="flex flex-wrap items-center gap-2">
-                    <span class="text-sm font-bold text-slate-900">{{ fonte.nome }}</span>
+                    <span class="text-sm font-bold text-slate-900 dark:text-slate-100">{{ fonte.nome }}</span>
                     <span
                       class="rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase"
                       [ngClass]="
                         fonte.ativo
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : 'bg-slate-200 text-slate-600'
+                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
+                          : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
                       "
                     >
                       {{ fonte.ativo ? 'Ativa' : 'Pausada' }}
                     </span>
-                    <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">
+                    <span class="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                       {{ fonte.tipo === 'seletor_css' ? 'Seletor CSS' : 'Automático + IA' }}
                     </span>
                     @if (fonte.ultimo_status) {
                       <span
                         class="rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase"
                         [ngClass]="{
-                          'bg-emerald-50 text-emerald-700': fonte.ultimo_status === 'ok',
-                          'bg-amber-50 text-amber-700': fonte.ultimo_status === 'parcial',
-                          'bg-red-50 text-red-700': fonte.ultimo_status === 'erro'
+                          'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300': fonte.ultimo_status === 'ok',
+                          'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300': fonte.ultimo_status === 'parcial',
+                          'bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300': fonte.ultimo_status === 'erro'
                         }"
                       >
                         Última coleta: {{ fonte.ultimo_status }}
@@ -197,12 +197,12 @@ import { SupabaseService } from '../../services/supabase.service';
                     [href]="fonte.url"
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="mt-1 block truncate font-mono text-xs text-brand-600 hover:underline"
+                    class="mt-1 block truncate font-mono text-xs text-brand-600 hover:underline dark:text-indigo-400"
                   >
                     {{ fonte.url }} ↗
                   </a>
                   @if (fonte.ultimo_erro) {
-                    <p class="mt-1 text-xs text-red-600 font-mono">
+                    <p class="mt-1 text-xs text-red-600 font-mono dark:text-red-400">
                       Erro: {{ fonte.ultimo_erro }}
                     </p>
                   }
@@ -218,14 +218,14 @@ import { SupabaseService } from '../../services/supabase.service';
                     <button
                       type="button"
                       (click)="toggleFonte(fonte)"
-                      class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                      class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                     >
                       {{ fonte.ativo ? 'Pausar' : 'Ativar' }}
                     </button>
                     <button
                       type="button"
                       (click)="removerFonte(fonte)"
-                      class="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-600 hover:bg-red-50"
+                      class="rounded-lg border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 dark:border-red-900/70 dark:bg-slate-800 dark:text-red-400 dark:hover:bg-red-950/50"
                     >
                       Remover
                     </button>
@@ -234,7 +234,7 @@ import { SupabaseService } from '../../services/supabase.service';
               </div>
             </div>
           } @empty {
-            <div class="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
+            <div class="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
               Nenhuma fonte customizada cadastrada ainda. Adicione o primeiro site ao lado.
             </div>
           }

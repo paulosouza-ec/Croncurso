@@ -10,9 +10,9 @@ import { SupabaseService } from '../../services/supabase.service';
   imports: [CommonModule, FormsModule],
   template: `
     @if (!isDemoMode() && !currentUser()) {
-      <div class="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
-        <h2 class="text-base font-bold text-slate-900">Faça login para gerenciar seus alertas</h2>
-        <p class="mt-1 text-xs text-slate-500">
+      <div class="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Faça login para gerenciar seus alertas</h2>
+        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
           Seus perfis de alerta são protegidos por Row Level Security (RLS) no Supabase.
         </p>
         <button
@@ -26,15 +26,15 @@ import { SupabaseService } from '../../services/supabase.service';
     } @else {
       <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <!-- Formulário de Novo Perfil -->
-      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 class="text-base font-bold text-slate-900">Novo Perfil de Alerta (Telegram)</h2>
-        <p class="mt-1 text-xs text-slate-500">
+      <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Novo Perfil de Alerta (Telegram)</h2>
+        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
           Receba notificações gratuitas assim que um edital ou retificação compatível for detectado.
         </p>
 
         <form class="mt-4 space-y-3" (ngSubmit)="criarAlerta()">
           <div>
-            <label class="block text-xs font-medium text-slate-700 mb-1">Nome do Perfil</label>
+            <label class="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300">Nome do Perfil</label>
             <input
               type="text"
               required
@@ -42,12 +42,12 @@ import { SupabaseService } from '../../services/supabase.service';
               name="nomePerfil"
               placeholder="Ex: TI Federal / Tribunais"
               data-testid="alert-name-input"
-              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
+              class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-400"
             />
           </div>
 
           <div>
-            <label class="block text-xs font-medium text-slate-700 mb-1">Telegram Chat ID</label>
+            <label class="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300">Telegram Chat ID</label>
             <input
               type="text"
               required
@@ -55,27 +55,27 @@ import { SupabaseService } from '../../services/supabase.service';
               name="telegramChatId"
               placeholder="Ex: 123456789"
               data-testid="alert-chatid-input"
-              class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
+              class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-400"
             />
           </div>
 
           <div class="grid grid-cols-2 gap-2">
             <div>
-              <label class="block text-xs font-medium text-slate-700 mb-1">UFs (separadas por vírgula)</label>
+              <label class="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300">UFs (separadas por vírgula)</label>
               <input
                 type="text"
                 [(ngModel)]="ufsRaw"
                 name="ufsRaw"
                 placeholder="SP, DF, RJ"
-                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
+                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-400"
               />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-700 mb-1">Frequência</label>
+              <label class="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300">Frequência</label>
               <select
                 [(ngModel)]="tipoAlerta"
                 name="tipoAlerta"
-                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
+                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
               >
                 <option value="imediato">Imediato</option>
                 <option value="digest_diario">Digest Diário</option>
@@ -85,23 +85,23 @@ import { SupabaseService } from '../../services/supabase.service';
 
           <div class="grid grid-cols-2 gap-2">
             <div>
-              <label class="block text-xs font-medium text-slate-700 mb-1">Salário mínimo (R$)</label>
+              <label class="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300">Salário mínimo (R$)</label>
               <input
                 type="number"
                 [(ngModel)]="salarioMin"
                 name="salarioMin"
                 placeholder="8000"
-                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
+                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-400"
               />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-700 mb-1">Palavras-chave</label>
+              <label class="block text-xs font-medium text-slate-700 mb-1 dark:text-slate-300">Palavras-chave</label>
               <input
                 type="text"
                 [(ngModel)]="keywordsRaw"
                 name="keywordsRaw"
                 placeholder="TI, Dados, Fiscal"
-                class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
+                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-brand-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-400"
               />
             </div>
           </div>
@@ -119,40 +119,44 @@ import { SupabaseService } from '../../services/supabase.service';
 
       <!-- Lista de Perfis Salvos -->
       <div class="lg:col-span-2 space-y-3">
-        <h2 class="text-base font-bold text-slate-900">Perfis Cadastrados ({{ alertas().length }})</h2>
+        <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Perfis Cadastrados ({{ alertas().length }})</h2>
 
         @if (alertas().length === 0) {
-          <div class="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+          <div class="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
             Nenhum perfil de alerta cadastrado ainda.
           </div>
         } @else {
           @for (a of alertas(); track a.id) {
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
               <div>
                 <div class="flex items-center gap-2">
-                  <h3 class="font-bold text-slate-900">{{ a.nome_perfil }}</h3>
+                  <h3 class="font-bold text-slate-900 dark:text-slate-100">{{ a.nome_perfil }}</h3>
                   <span
                     class="rounded-full px-2 py-0.5 text-xs font-medium"
-                    [ngClass]="a.ativo ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'"
+                    [ngClass]="
+                      a.ativo
+                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
+                        : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                    "
                   >
                     {{ a.ativo ? 'Ativo' : 'Pausado' }}
                   </span>
-                  <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700">
+                  <span class="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300">
                     {{ a.tipo_alerta === 'imediato' ? 'Imediato' : 'Digest Diário' }}
                   </span>
                 </div>
-                <p class="mt-1 text-xs text-slate-500 font-mono">
+                <p class="mt-1 text-xs text-slate-500 font-mono dark:text-slate-400">
                   Telegram Chat ID: {{ a.telegram_chat_id }}
                 </p>
-                <div class="mt-2 flex flex-wrap gap-1.5 text-xs text-slate-600">
+                <div class="mt-2 flex flex-wrap gap-1.5 text-xs text-slate-600 dark:text-slate-300">
                   @if (a.filtros.ufs?.length) {
-                    <span class="rounded bg-slate-100 px-2 py-0.5">UFs: {{ a.filtros.ufs?.join(', ') }}</span>
+                    <span class="rounded bg-slate-100 px-2 py-0.5 dark:bg-slate-800">UFs: {{ a.filtros.ufs?.join(', ') }}</span>
                   }
                   @if (a.filtros.salario_min) {
-                    <span class="rounded bg-slate-100 px-2 py-0.5">Min: R$ {{ a.filtros.salario_min }}</span>
+                    <span class="rounded bg-slate-100 px-2 py-0.5 dark:bg-slate-800">Min: R$ {{ a.filtros.salario_min }}</span>
                   }
                   @if (a.filtros.palavras_chave?.length) {
-                    <span class="rounded bg-slate-100 px-2 py-0.5">
+                    <span class="rounded bg-slate-100 px-2 py-0.5 dark:bg-slate-800">
                       Tags: {{ a.filtros.palavras_chave?.join(', ') }}
                     </span>
                   }
@@ -163,14 +167,14 @@ import { SupabaseService } from '../../services/supabase.service';
                 <button
                   type="button"
                   (click)="toggleAtivo(a)"
-                  class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                 >
                   {{ a.ativo ? 'Pausar' : 'Ativar' }}
                 </button>
                 <button
                   type="button"
                   (click)="remover(a.id)"
-                  class="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
+                  class="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50 dark:border-red-900/70 dark:text-red-400 dark:hover:bg-red-950/50"
                 >
                   Excluir
                 </button>

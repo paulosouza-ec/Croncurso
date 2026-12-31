@@ -1,6 +1,8 @@
 """Repositório Supabase para concursos, histórico de versões e logs de scraper."""
 
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
+
 from supabase import Client, create_client
 
 from concurso_watch.config import Settings
@@ -131,6 +133,38 @@ class SupabaseRepository:
         self._client.table("alertas_usuarios").update(
             {"ultimo_envio_at": datetime.now(timezone.utc).isoformat()}
         ).eq("id", alert_id).execute()
+
+    def refresh_statuses_by_date(self, today: date | None = None) -> dict[str, int]:
+        """Atualiza automaticamente status expirados com base nas datas (horário de Brasília)."""
+        if today is None:
+            today = datetime.now(timezone(timedelta(hours=-3))).date()
+        today_iso = today.isoformat()
+
+        # 1. Data da prova já passou -> encerrado (nunca sobrescreve suspenso/cancelado)
+        encerrados_resp = (
+            self._client.table("concursos")
+            .update({"status": "encerrado"})
+            .lt("data_prova", today_iso)
+            .in_("status", ["novo", "aberto", "retificado", "em_andamento"])
+            .execute()
+        )
+        encerrados_count = len(encerrados_resp.data or [])
+
+        # 2. Inscrições encerradas (prova futura ou indefinida) -> em_andamento
+        em_andamento_resp = (
+            self._client.table("concursos")
+            .update({"status": "em_andamento"})
+            .lt("inscricao_fim", today_iso)
+            .or_(f"data_prova.gte.{today_iso},data_prova.is.null")
+            .in_("status", ["novo", "aberto", "retificado"])
+            .execute()
+        )
+        em_andamento_count = len(em_andamento_resp.data or [])
+
+        return {
+            "encerrados": encerrados_count,
+            "em_andamento": em_andamento_count,
+        }
 
     def get_recent_concursos_since(self, since_iso: str) -> list[dict[str, Any]]:
         """Lista concursos atualizados desde `since_iso` para geração de digest diário."""

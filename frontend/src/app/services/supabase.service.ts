@@ -4,6 +4,7 @@ import { environment } from '../../environments/environment';
 import {
   AlertaUsuario,
   CandidatoConcurso,
+  ChecklistItem,
   Concurso,
   ConcursoFiltros,
   ConcursoVersao,
@@ -155,6 +156,7 @@ const DEMO_SCRAPER_RUNS: ScraperRun[] = [
 
 const DEMO_ALERTS_KEY = 'concursowatch_demo_alerts';
 const DEMO_CHECKLIST_KEY = 'croncurso_demo_checklist';
+const LOCAL_STUDY_TASKS_KEY = 'croncurso_study_tasks_v1';
 
 @Injectable({ providedIn: 'root' })
 export class SupabaseService {
@@ -236,9 +238,6 @@ export class SupabaseService {
       case 'maior_salario':
         query = query.order('remuneracao_max', { ascending: false, nullsFirst: false });
         break;
-      case 'menor_salario':
-        query = query.order('remuneracao_min', { ascending: true, nullsFirst: false });
-        break;
       case 'mais_vagas':
         query = query.order('vagas_totais', { ascending: false, nullsFirst: false });
         break;
@@ -273,8 +272,15 @@ export class SupabaseService {
       query = query.lte('remuneracao_min', filtros.salarioMax);
     }
     if (filtros.query.trim()) {
-      const term = filtros.query.trim();
-      query = query.or(`titulo.ilike.%${term}%,orgao.ilike.%${term}%,banca.ilike.%${term}%`);
+      const normalized = filtros.query
+        .trim()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/-/g, ' ');
+      query = query.textSearch('search_vector', normalized, {
+        type: 'websearch',
+        config: 'portuguese',
+      });
     }
 
     const { data, error } = await query;
@@ -435,6 +441,7 @@ export class SupabaseService {
       const list = raw ? (JSON.parse(raw) as CandidatoConcurso[]) : [];
       return list.map((item) => ({
         ...item,
+        checklist_estudo: Array.isArray(item.checklist_estudo) ? item.checklist_estudo : [],
         concurso: DEMO_CONCURSOS.find((c) => c.id === item.concurso_id),
       }));
     }
@@ -445,22 +452,31 @@ export class SupabaseService {
       .order('updated_at', { ascending: false });
 
     if (error) throw error;
-    return (data as CandidatoConcurso[]) ?? [];
+    const localTasks = this.readLocalStudyTasks();
+    return ((data as CandidatoConcurso[]) ?? []).map((item) => ({
+      ...item,
+      checklist_estudo: Array.isArray(item.checklist_estudo)
+        ? item.checklist_estudo
+        : localTasks[item.concurso_id] ?? [],
+    }));
   }
 
   async upsertMeuConcurso(
     concursoId: string,
     status_candidato: StatusCandidato,
-    anotacoes = ''
+    anotacoes = '',
+    checklist_estudo?: ChecklistItem[]
   ): Promise<CandidatoConcurso> {
     if (!this.client) {
       const current = await this.listMeusConcursos();
       const idx = current.findIndex((i) => i.concurso_id === concursoId);
+      const existingTasks = idx >= 0 ? current[idx].checklist_estudo ?? [] : [];
       const updatedItem: CandidatoConcurso = {
         id: idx >= 0 ? current[idx].id : `chk-${Date.now()}`,
         concurso_id: concursoId,
         status_candidato,
         anotacoes,
+        checklist_estudo: checklist_estudo ?? existingTasks,
         updated_at: new Date().toISOString(),
         concurso: DEMO_CONCURSOS.find((c) => c.id === concursoId),
       };
@@ -473,17 +489,42 @@ export class SupabaseService {
     }
 
     const userId = this.currentUser()?.id;
-    const { data, error } = await this.client
+    const payload: Record<string, unknown> = {
+      user_id: userId,
+      concurso_id: concursoId,
+      status_candidato,
+      anotacoes,
+    };
+    if (checklist_estudo !== undefined) {
+      payload['checklist_estudo'] = checklist_estudo;
+      this.writeLocalStudyTasks(concursoId, checklist_estudo);
+    }
+
+    let { data, error } = await this.client
       .from('candidato_concursos')
-      .upsert(
-        { user_id: userId, concurso_id: concursoId, status_candidato, anotacoes },
-        { onConflict: 'user_id,concurso_id' }
-      )
+      .upsert(payload, { onConflict: 'user_id,concurso_id' })
       .select('*, concurso:concursos(*)')
       .single();
 
+    // Fallback seguro caso o banco ainda não tenha aplicado a coluna checklist_estudo
+    if (error && checklist_estudo !== undefined && `${error.code ?? ''} ${error.message ?? ''}`.includes('checklist_estudo')) {
+      delete payload['checklist_estudo'];
+      ({ data, error } = await this.client
+        .from('candidato_concursos')
+        .upsert(payload, { onConflict: 'user_id,concurso_id' })
+        .select('*, concurso:concursos(*)')
+        .single());
+    }
+
     if (error) throw error;
-    return data as CandidatoConcurso;
+    const saved = data as CandidatoConcurso;
+    const localTasks = this.readLocalStudyTasks();
+    return {
+      ...saved,
+      checklist_estudo: Array.isArray(saved.checklist_estudo)
+        ? saved.checklist_estudo
+        : checklist_estudo ?? localTasks[concursoId] ?? [],
+    };
   }
 
   async removeMeuConcurso(concursoId: string): Promise<void> {
@@ -502,6 +543,36 @@ export class SupabaseService {
       .delete()
       .eq('concurso_id', concursoId);
     if (error) throw error;
+    this.removeLocalStudyTasks(concursoId);
+  }
+
+  private readLocalStudyTasks(): Record<string, ChecklistItem[]> {
+    try {
+      const raw = localStorage.getItem(LOCAL_STUDY_TASKS_KEY);
+      return raw ? (JSON.parse(raw) as Record<string, ChecklistItem[]>) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  private writeLocalStudyTasks(concursoId: string, tasks: ChecklistItem[]): void {
+    try {
+      const current = this.readLocalStudyTasks();
+      current[concursoId] = tasks;
+      localStorage.setItem(LOCAL_STUDY_TASKS_KEY, JSON.stringify(current));
+    } catch {
+      // Ignora erro de quota no localStorage
+    }
+  }
+
+  private removeLocalStudyTasks(concursoId: string): void {
+    try {
+      const current = this.readLocalStudyTasks();
+      delete current[concursoId];
+      localStorage.setItem(LOCAL_STUDY_TASKS_KEY, JSON.stringify(current));
+    } catch {
+      // Ignora erro no localStorage
+    }
   }
 
   private filterDemoConcursos(filtros: ConcursoFiltros): Concurso[] {
@@ -523,7 +594,8 @@ export class SupabaseService {
         return false;
       }
       if (q) {
-        const hay = `${c.titulo} ${c.orgao} ${c.banca ?? ''} ${c.resumo_ia ?? ''}`.toLowerCase();
+        const cargosText = c.cargos.map((cargo) => cargo.nome).join(' ');
+        const hay = `${c.titulo} ${c.orgao} ${c.banca ?? ''} ${cargosText} ${c.resumo_ia ?? ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -533,8 +605,6 @@ export class SupabaseService {
       switch (filtros.sort) {
         case 'maior_salario':
           return (b.remuneracao_max ?? 0) - (a.remuneracao_max ?? 0);
-        case 'menor_salario':
-          return (a.remuneracao_min ?? Number.MAX_SAFE_INTEGER) - (b.remuneracao_min ?? Number.MAX_SAFE_INTEGER);
         case 'mais_vagas':
           return (b.vagas_totais ?? 0) - (a.vagas_totais ?? 0);
         case 'inscricao_proxima':

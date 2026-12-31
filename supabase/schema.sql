@@ -147,6 +147,17 @@ CREATE TRIGGER trg_alertas_usuarios_updated_at
     FOR EACH ROW
     EXECUTE FUNCTION public.set_updated_at();
 
+CREATE OR REPLACE FUNCTION public.extract_cargos_text(cargos_json JSONB)
+RETURNS TEXT
+LANGUAGE sql
+IMMUTABLE
+AS $$
+    SELECT COALESCE(string_agg(COALESCE(elem->>'nome', ''), ' '), '')
+    FROM jsonb_array_elements(
+        CASE WHEN jsonb_typeof(cargos_json) = 'array' THEN cargos_json ELSE '[]'::jsonb END
+    ) AS elem;
+$$;
+
 CREATE OR REPLACE FUNCTION public.concursos_update_search_vector()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -156,6 +167,7 @@ BEGIN
         setweight(to_tsvector('portuguese', unaccent(COALESCE(NEW.titulo, ''))), 'A') ||
         setweight(to_tsvector('portuguese', unaccent(COALESCE(NEW.orgao, ''))), 'A') ||
         setweight(to_tsvector('portuguese', unaccent(COALESCE(NEW.banca, ''))), 'B') ||
+        setweight(to_tsvector('portuguese', unaccent(public.extract_cargos_text(NEW.cargos))), 'B') ||
         setweight(to_tsvector('portuguese', unaccent(COALESCE(NEW.resumo_ia, ''))), 'C');
     RETURN NEW;
 END;
@@ -163,10 +175,26 @@ $$;
 
 DROP TRIGGER IF EXISTS trg_concursos_search_vector ON public.concursos;
 CREATE TRIGGER trg_concursos_search_vector
-    BEFORE INSERT OR UPDATE OF titulo, orgao, banca, resumo_ia
+    BEFORE INSERT OR UPDATE OF titulo, orgao, banca, cargos, resumo_ia
     ON public.concursos
     FOR EACH ROW
     EXECUTE FUNCTION public.concursos_update_search_vector();
+
+-- Atualiza o search_vector de registros existentes caso falte indexação de cargos
+UPDATE public.concursos
+SET search_vector =
+    setweight(to_tsvector('portuguese', unaccent(COALESCE(titulo, ''))), 'A') ||
+    setweight(to_tsvector('portuguese', unaccent(COALESCE(orgao, ''))), 'A') ||
+    setweight(to_tsvector('portuguese', unaccent(COALESCE(banca, ''))), 'B') ||
+    setweight(to_tsvector('portuguese', unaccent(public.extract_cargos_text(cargos))), 'B') ||
+    setweight(to_tsvector('portuguese', unaccent(COALESCE(resumo_ia, ''))), 'C')
+WHERE search_vector IS DISTINCT FROM (
+    setweight(to_tsvector('portuguese', unaccent(COALESCE(titulo, ''))), 'A') ||
+    setweight(to_tsvector('portuguese', unaccent(COALESCE(orgao, ''))), 'A') ||
+    setweight(to_tsvector('portuguese', unaccent(COALESCE(banca, ''))), 'B') ||
+    setweight(to_tsvector('portuguese', unaccent(public.extract_cargos_text(cargos))), 'B') ||
+    setweight(to_tsvector('portuguese', unaccent(COALESCE(resumo_ia, ''))), 'C')
+);
 
 -- ============================================================================
 -- 7. Row Level Security (RLS)
@@ -210,10 +238,15 @@ CREATE TABLE IF NOT EXISTS public.candidato_concursos (
     status_candidato TEXT NOT NULL DEFAULT 'vou_prestar'
         CHECK (status_candidato IN ('vou_prestar', 'isencao_solicitada', 'inscrito', 'estudando', 'realizado')),
     anotacoes TEXT DEFAULT '',
+    checklist_estudo JSONB NOT NULL DEFAULT '[]'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     UNIQUE (user_id, concurso_id)
 );
+
+-- Garante compatibilidade para bancos já criados antes da coluna checklist_estudo
+ALTER TABLE public.candidato_concursos
+    ADD COLUMN IF NOT EXISTS checklist_estudo JSONB NOT NULL DEFAULT '[]'::jsonb;
 
 DROP TRIGGER IF EXISTS trg_candidato_concursos_updated_at ON public.candidato_concursos;
 CREATE TRIGGER trg_candidato_concursos_updated_at

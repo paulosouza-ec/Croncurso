@@ -124,16 +124,46 @@ def format_digest_message(nome_perfil: str, concursos: list[dict[str, Any]]) -> 
     return header + "\n" + "\n".join(items)
 
 
+def format_scraper_issues_message(runs: list[Any]) -> str:
+    """Formata alerta administrativo quando um ou mais scrapers falham ou ficam parciais."""
+    lines = [
+        "⚠️ <b>ALERTA DE SAÚDE DOS SCRAPERS</b>",
+        f"<i>{len(runs)} fonte(s) com falha ou execução parcial</i>",
+        "",
+    ]
+    for run in runs:
+        fonte = html.escape(str(getattr(run, "fonte_nome", "desconhecida")))
+        status = html.escape(str(getattr(run, "status", "erro")).upper())
+        encontrados = getattr(run, "itens_encontrados", 0)
+        novos = getattr(run, "novos", 0)
+        retificados = getattr(run, "retificados", 0)
+        erro = getattr(run, "erro_mensagem", None)
+
+        lines.append(
+            f"• <b>{fonte}</b> — [{status}] "
+            f"(encontrados: {encontrados}, novos: {novos}, retificados: {retificados})"
+        )
+        if erro:
+            lines.append(f"  <code>{html.escape(str(erro)[:400])}</code>")
+
+    return "\n".join(lines)
+
+
 class TelegramNotifier:
     """Cliente assíncrono para envio de alertas via Telegram Bot API."""
 
     def __init__(self, settings: Settings) -> None:
         self._token = settings.telegram_bot_token
+        self._admin_chat_id = (settings.telegram_admin_chat_id or "").strip()
         self._timeout = settings.scraper_request_timeout_sec
 
     @property
     def is_configured(self) -> bool:
         return bool(self._token and self._token.strip())
+
+    @property
+    def has_admin_chat(self) -> bool:
+        return self.is_configured and bool(self._admin_chat_id)
 
     async def send_message(self, chat_id: str, text: str) -> None:
         """Envia mensagem HTML para um chat_id do Telegram com retry exponencial."""
@@ -200,6 +230,23 @@ class TelegramNotifier:
                 mark_sent_cb(alert["id"])
 
         return sent_count
+
+    async def notify_admin_scraper_issues(self, runs: list[Any]) -> bool:
+        """Envia alerta ao TELEGRAM_ADMIN_CHAT_ID quando algum scraper falha ou termina parcial."""
+        issues = [r for r in runs if getattr(r, "status", None) in ("erro", "parcial")]
+        if not issues or not self.has_admin_chat:
+            return False
+
+        msg = format_scraper_issues_message(issues)
+        try:
+            await self.send_message(self._admin_chat_id, msg)
+            return True
+        except Exception as exc:
+            logger.exception(
+                "Erro ao enviar alerta administrativo de falha de scraper",
+                extra={"extra_fields": {"erro": str(exc)}},
+            )
+            return False
 
     async def dispatch_daily_digest(
         self,

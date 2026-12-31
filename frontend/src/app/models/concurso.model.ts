@@ -94,7 +94,6 @@ export interface ScraperRun {
 export type OrdenacaoConcurso =
   | 'recentes'
   | 'maior_salario'
-  | 'menor_salario'
   | 'mais_vagas'
   | 'inscricao_proxima';
 
@@ -119,11 +118,18 @@ export type StatusCandidato =
   | 'estudando'
   | 'realizado';
 
+export interface ChecklistItem {
+  id: string;
+  texto: string;
+  concluido: boolean;
+}
+
 export interface CandidatoConcurso {
   id: string;
   concurso_id: string;
   status_candidato: StatusCandidato;
   anotacoes: string;
+  checklist_estudo?: ChecklistItem[];
   updated_at: string;
   concurso?: Concurso;
 }

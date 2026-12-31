@@ -146,7 +146,6 @@ const UFS = [
             >
               <option value="recentes">Mais recentes</option>
               <option value="maior_salario">Maior salário</option>
-              <option value="menor_salario">Menor salário</option>
               <option value="mais_vagas">Mais vagas</option>
               <option value="inscricao_proxima">Inscrição mais próxima</option>
             </select>

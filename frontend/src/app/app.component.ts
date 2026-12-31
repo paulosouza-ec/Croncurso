@@ -134,7 +134,10 @@ type ActiveTab = 'feed' | 'estudos' | 'alertas' | 'saude';
             <app-concurso-feed />
           }
           @case ('estudos') {
-            <app-meus-estudos (openAuthRequested)="authModalOpen.set(true)" />
+            <app-meus-estudos
+              (openAuthRequested)="authModalOpen.set(true)"
+              (goToFeedRequested)="activeTab.set('feed')"
+            />
           }
           @case ('alertas') {
             <app-alertas-perfil (openAuthRequested)="authModalOpen.set(true)" />

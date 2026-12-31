@@ -45,6 +45,7 @@ async def async_main(mode: str = "monitor") -> None:
             alerts=alerts,
             mark_sent_cb=repo.mark_alert_sent,
         )
+        admin_notified = await notifier.notify_admin_scraper_issues(summary.runs)
         logger.info(
             "Monitoramento concluído",
             extra={
@@ -52,6 +53,7 @@ async def async_main(mode: str = "monitor") -> None:
                     "fontes_executadas": len(summary.runs),
                     "eventos_gerados": len(summary.events),
                     "alertas_telegram_enviados": sent_immediate,
+                    "alerta_admin_enviado": admin_notified,
                 }
             },
         )
@@ -67,6 +69,13 @@ async def async_main(mode: str = "monitor") -> None:
         logger.info(
             "Digest diário concluído",
             extra={"extra_fields": {"digests_enviados": sent_digest}},
+        )
+
+    if mode in ("monitor", "all"):
+        status_updates = repo.refresh_statuses_by_date()
+        logger.info(
+            "Status atualizados por data",
+            extra={"extra_fields": status_updates},
         )
 
 

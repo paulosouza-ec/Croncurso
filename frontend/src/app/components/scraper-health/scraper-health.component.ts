@@ -1,88 +1,95 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, output, signal } from '@angular/core';
 import { ScraperRun } from '../../models/concurso.model';
 import { SupabaseService } from '../../services/supabase.service';
+import { FontesScrapingComponent } from '../fontes-scraping/fontes-scraping.component';
 
 @Component({
   selector: 'app-scraper-health',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, FontesScrapingComponent],
   template: `
-    <section class="space-y-4">
-      <div class="flex items-center justify-between">
-        <div>
-          <h2 class="text-base font-bold text-slate-900">Painel de Saúde das Fontes</h2>
-          <p class="text-xs text-slate-500">
-            Telemetria das execuções periódicas do worker no GitHub Actions (cron 6h).
-          </p>
-        </div>
-        <button
-          type="button"
-          (click)="loadRuns()"
-          class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-        >
-          Atualizar
-        </button>
-      </div>
+    <section class="space-y-8">
+      <app-fontes-scraping (openAuthRequested)="openAuthRequested.emit()" />
 
-      <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-slate-200 text-sm">
-            <thead class="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-500">
-              <tr>
-                <th class="px-4 py-3">Fonte</th>
-                <th class="px-4 py-3">Status</th>
-                <th class="px-4 py-3">Encontrados</th>
-                <th class="px-4 py-3">Novos</th>
-                <th class="px-4 py-3">Retificados</th>
-                <th class="px-4 py-3">Duração</th>
-                <th class="px-4 py-3">Execução</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-              @for (run of runs(); track run.id) {
-                <tr class="hover:bg-slate-50/70">
-                  <td class="px-4 py-3 font-mono text-xs font-semibold text-slate-800">
-                    {{ run.fonte_nome }}
-                  </td>
-                  <td class="px-4 py-3">
-                    <span
-                      class="rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase"
-                      [ngClass]="{
-                        'bg-emerald-100 text-emerald-800': run.status === 'ok',
-                        'bg-amber-100 text-amber-800': run.status === 'parcial',
-                        'bg-red-100 text-red-800': run.status === 'erro'
-                      }"
-                    >
-                      {{ run.status }}
-                    </span>
-                  </td>
-                  <td class="px-4 py-3 text-slate-700">{{ run.itens_encontrados }}</td>
-                  <td class="px-4 py-3 font-medium text-emerald-700">{{ run.novos }}</td>
-                  <td class="px-4 py-3 font-medium text-amber-700">{{ run.retificados }}</td>
-                  <td class="px-4 py-3 text-xs text-slate-500">
-                    {{ run.duracao_ms !== null ? run.duracao_ms + ' ms' : '-' }}
-                  </td>
-                  <td class="px-4 py-3 text-xs text-slate-500">
-                    {{ run.started_at | date: 'dd/MM/yyyy HH:mm' }}
-                  </td>
+      <div class="space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Painel de Saúde das Fontes</h2>
+            <p class="text-xs text-slate-500">
+              Telemetria das execuções periódicas do worker no GitHub Actions (cron 12h).
+            </p>
+          </div>
+          <button
+            type="button"
+            (click)="loadRuns()"
+            class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            Atualizar
+          </button>
+        </div>
+
+        <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-slate-200 text-sm">
+              <thead class="bg-slate-50 text-left text-xs font-semibold uppercase text-slate-500">
+                <tr>
+                  <th class="px-4 py-3">Fonte</th>
+                  <th class="px-4 py-3">Status</th>
+                  <th class="px-4 py-3">Encontrados</th>
+                  <th class="px-4 py-3">Novos</th>
+                  <th class="px-4 py-3">Retificados</th>
+                  <th class="px-4 py-3">Duplicados</th>
+                  <th class="px-4 py-3">Duração</th>
+                  <th class="px-4 py-3">Execução</th>
                 </tr>
-                @if (run.erro_mensagem) {
-                  <tr class="bg-red-50/50">
-                    <td colspan="7" class="px-4 py-2 text-xs font-mono text-red-700">
-                      Erro: {{ run.erro_mensagem }}
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                @for (run of runs(); track run.id) {
+                  <tr class="hover:bg-slate-50/70">
+                    <td class="px-4 py-3 font-mono text-xs font-semibold text-slate-800">
+                      {{ run.fonte_nome }}
+                    </td>
+                    <td class="px-4 py-3">
+                      <span
+                        class="rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase"
+                        [ngClass]="{
+                          'bg-emerald-100 text-emerald-800': run.status === 'ok',
+                          'bg-amber-100 text-amber-800': run.status === 'parcial',
+                          'bg-red-100 text-red-800': run.status === 'erro'
+                        }"
+                      >
+                        {{ run.status }}
+                      </span>
+                    </td>
+                    <td class="px-4 py-3 text-slate-700">{{ run.itens_encontrados }}</td>
+                    <td class="px-4 py-3 font-medium text-emerald-700">{{ run.novos }}</td>
+                    <td class="px-4 py-3 font-medium text-amber-700">{{ run.retificados }}</td>
+                    <td class="px-4 py-3 font-medium text-slate-500">{{ run.duplicados ?? 0 }}</td>
+                    <td class="px-4 py-3 text-xs text-slate-500">
+                      {{ run.duracao_ms !== null ? run.duracao_ms + ' ms' : '-' }}
+                    </td>
+                    <td class="px-4 py-3 text-xs text-slate-500">
+                      {{ run.started_at | date: 'dd/MM/yyyy HH:mm' }}
+                    </td>
+                  </tr>
+                  @if (run.erro_mensagem) {
+                    <tr class="bg-red-50/50">
+                      <td colspan="8" class="px-4 py-2 text-xs font-mono text-red-700">
+                        Erro: {{ run.erro_mensagem }}
+                      </td>
+                    </tr>
+                  }
+                } @empty {
+                  <tr>
+                    <td colspan="8" class="px-4 py-8 text-center text-sm text-slate-500">
+                      Nenhuma execução registrada ainda.
                     </td>
                   </tr>
                 }
-              } @empty {
-                <tr>
-                  <td colspan="7" class="px-4 py-8 text-center text-sm text-slate-500">
-                    Nenhuma execução registrada ainda.
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </section>
@@ -90,6 +97,7 @@ import { SupabaseService } from '../../services/supabase.service';
 })
 export class ScraperHealthComponent implements OnInit {
   private readonly supabase = inject(SupabaseService);
+  readonly openAuthRequested = output<void>();
   readonly runs = signal<ScraperRun[]>([]);
 
   async ngOnInit(): Promise<void> {

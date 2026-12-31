@@ -143,7 +143,7 @@ type ActiveTab = 'feed' | 'estudos' | 'alertas' | 'saude';
             <app-alertas-perfil (openAuthRequested)="authModalOpen.set(true)" />
           }
           @case ('saude') {
-            <app-scraper-health />
+            <app-scraper-health (openAuthRequested)="authModalOpen.set(true)" />
           }
         }
       </main>

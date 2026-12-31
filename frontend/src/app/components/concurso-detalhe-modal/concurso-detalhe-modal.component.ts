@@ -1,6 +1,7 @@
 import { CommonModule } from '@angular/common';
-import { Component, input, output } from '@angular/core';
-import { Concurso } from '../../models/concurso.model';
+import { Component, effect, inject, input, output, signal } from '@angular/core';
+import { Concurso, ConcursoFonte } from '../../models/concurso.model';
+import { SupabaseService } from '../../services/supabase.service';
 
 @Component({
   selector: 'app-concurso-detalhe-modal',
@@ -125,6 +126,28 @@ import { Concurso } from '../../models/concurso.model';
             }
           </div>
 
+          <!-- Fontes secundárias deduplicadas -->
+          @if (fontesSecundarias().length > 0) {
+            <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                Também encontrado em ({{ fontesSecundarias().length }})
+              </p>
+              <div class="mt-2 flex flex-wrap gap-2">
+                @for (fonte of fontesSecundarias(); track fonte.id) {
+                  <a
+                    [href]="fonte.source_url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-brand-400 hover:text-brand-600"
+                  >
+                    <span>{{ fonte.source_name }}</span>
+                    <span aria-hidden="true">↗</span>
+                  </a>
+                }
+              </div>
+            </div>
+          }
+
           <!-- Rodapé -->
           <div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
             <div class="flex items-center gap-4 text-xs font-semibold">
@@ -162,7 +185,23 @@ import { Concurso } from '../../models/concurso.model';
   `,
 })
 export class ConcursoDetalheModalComponent {
+  private readonly supabase = inject(SupabaseService);
   readonly concurso = input<Concurso | null>(null);
   readonly closed = output<void>();
   readonly openTimeline = output<Concurso>();
+  readonly fontesSecundarias = signal<ConcursoFonte[]>([]);
+
+  constructor() {
+    effect(() => {
+      const current = this.concurso();
+      if (!current) {
+        this.fontesSecundarias.set([]);
+        return;
+      }
+      void this.supabase
+        .listConcursoFontes(current.id)
+        .then((rows) => this.fontesSecundarias.set(rows))
+        .catch(() => this.fontesSecundarias.set([]));
+    });
+  }
 }

@@ -7,6 +7,7 @@ from google.genai import types
 
 from concurso_watch.config import Settings
 from concurso_watch.models import (
+    DiscoveredEditaisOutput,
     EditalStructuredOutput,
     RawEditalItem,
     RetificacaoDiffOutput,
@@ -24,6 +25,13 @@ EXTRACTION_SYSTEM_PROMPT = (
 DIFF_SYSTEM_PROMPT = (
     "Você compara duas versões de um mesmo edital de concurso público brasileiro e resume "
     "de forma objetiva e clara o que mudou para o candidato (datas, vagas, requisitos, salários)."
+)
+
+DISCOVER_SYSTEM_PROMPT = (
+    "Você recebe uma lista compacta de links de um portal brasileiro de concursos públicos. "
+    "Selecione APENAS links que apontam para editais ou páginas específicas de concursos "
+    "(ignore menus, categorias, login, política de privacidade, redes sociais e notícias vagas). "
+    "Mantenha as URLs exatamente como fornecidas."
 )
 
 
@@ -75,3 +83,31 @@ class GeminiExtractor:
             ),
         )
         return RetificacaoDiffOutput.model_validate_json(response.text)
+
+    def discover_editais_from_links(
+        self, source_name: str, source_url: str, candidate_links: list[dict[str, str]]
+    ) -> DiscoveredEditaisOutput:
+        """Seleciona links reais de concursos a partir de candidatos extraídos do HTML."""
+        lines = [
+            (
+                f"- titulo: {lnk.get('text', '')[:160]} | url: {lnk.get('url', '')} | "
+                f"ctx: {lnk.get('context', '')[:160]}"
+            )
+            for lnk in candidate_links[:80]
+        ]
+        prompt = (
+            f"Portal: {source_name} ({source_url})\n"
+            "Links candidatos:\n" + "\n".join(lines)
+        )
+
+        response = self._client.models.generate_content(
+            model=self._model,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=DISCOVER_SYSTEM_PROMPT,
+                response_mime_type="application/json",
+                response_schema=DiscoveredEditaisOutput,
+                temperature=0.0,
+            ),
+        )
+        return DiscoveredEditaisOutput.model_validate_json(response.text)

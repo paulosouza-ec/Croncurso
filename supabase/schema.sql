@@ -15,7 +15,10 @@ CREATE TABLE IF NOT EXISTS public.concursos (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     source_name TEXT NOT NULL,
     source_url TEXT NOT NULL UNIQUE,
+    canonical_url TEXT,
     pdf_url TEXT,
+    canonical_pdf_url TEXT,
+    dedup_key TEXT,
     content_hash CHAR(64) NOT NULL,
 
     titulo TEXT NOT NULL,
@@ -95,11 +98,113 @@ CREATE TABLE IF NOT EXISTS public.scraper_runs (
     itens_encontrados INTEGER NOT NULL DEFAULT 0,
     novos INTEGER NOT NULL DEFAULT 0,
     retificados INTEGER NOT NULL DEFAULT 0,
+    duplicados INTEGER NOT NULL DEFAULT 0,
     erro_mensagem TEXT,
     duracao_ms INTEGER CHECK (duracao_ms IS NULL OR duracao_ms >= 0),
     started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     finished_at TIMESTAMPTZ
 );
+
+-- Compatibilidade idempotente para bancos existentes antes da feature de fontes/dedup
+ALTER TABLE public.concursos
+    ADD COLUMN IF NOT EXISTS canonical_url TEXT,
+    ADD COLUMN IF NOT EXISTS canonical_pdf_url TEXT,
+    ADD COLUMN IF NOT EXISTS dedup_key TEXT;
+
+ALTER TABLE public.scraper_runs
+    ADD COLUMN IF NOT EXISTS duplicados INTEGER NOT NULL DEFAULT 0;
+
+-- ============================================================================
+-- 4b. Fontes customizadas de scraping: fontes_scraping
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.fontes_scraping (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+    nome TEXT NOT NULL,
+    url TEXT NOT NULL,
+    canonical_url TEXT NOT NULL UNIQUE,
+    tipo TEXT NOT NULL DEFAULT 'auto'
+        CHECK (tipo IN ('auto', 'seletor_css')),
+    css_card_selector TEXT,
+    css_link_selector TEXT,
+    css_titulo_selector TEXT,
+    css_resumo_selector TEXT,
+    css_uf_selector TEXT,
+    ativo BOOLEAN NOT NULL DEFAULT TRUE,
+    ultimo_status TEXT CHECK (ultimo_status IS NULL OR ultimo_status IN ('ok', 'erro', 'parcial')),
+    ultimo_erro TEXT,
+    ultima_execucao_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- ============================================================================
+-- 4c. Vínculo de fontes secundárias (evita duplicidade cross-source): concurso_fontes
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.concurso_fontes (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    concurso_id UUID NOT NULL REFERENCES public.concursos(id) ON DELETE CASCADE,
+    source_name TEXT NOT NULL,
+    source_url TEXT NOT NULL,
+    canonical_url TEXT NOT NULL UNIQUE,
+    pdf_url TEXT,
+    canonical_pdf_url TEXT,
+    match_reason TEXT NOT NULL DEFAULT 'fuzzy',
+    match_score NUMERIC(4, 3),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Função SQL simples para normalizar URLs antigas no backfill (remove protocolo, www., fragmento e barra final; preserva query)
+CREATE OR REPLACE FUNCTION public.normalize_url_basic(raw_url TEXT)
+RETURNS TEXT
+LANGUAGE sql
+IMMUTABLE
+AS $$
+    SELECT NULLIF(
+        regexp_replace(
+            regexp_replace(
+                regexp_replace(
+                    lower(btrim(COALESCE(raw_url, ''))),
+                    '^https?://(www\.)?',
+                    ''
+                ),
+                '#.*$',
+                ''
+            ),
+            '/+(\?|$)',
+            '\1'
+        ),
+        ''
+    );
+$$;
+
+-- Backfill seguro para concursos existentes sem canonical_url (evita conflito de índice único)
+WITH ranked AS (
+    SELECT
+        id,
+        public.normalize_url_basic(source_url) AS norm_url,
+        ROW_NUMBER() OVER (
+            PARTITION BY public.normalize_url_basic(source_url)
+            ORDER BY created_at ASC, id ASC
+        ) AS rn
+    FROM public.concursos
+    WHERE source_url IS NOT NULL
+)
+UPDATE public.concursos c
+SET canonical_url = r.norm_url
+FROM ranked r
+WHERE c.id = r.id
+  AND c.canonical_url IS NULL
+  AND r.norm_url IS NOT NULL
+  AND r.rn = 1
+  AND NOT EXISTS (
+      SELECT 1 FROM public.concursos c2 WHERE c2.canonical_url = r.norm_url
+  );
+
+UPDATE public.concursos
+SET canonical_pdf_url = public.normalize_url_basic(pdf_url)
+WHERE canonical_pdf_url IS NULL
+  AND pdf_url IS NOT NULL;
 
 -- ============================================================================
 -- 5. Índices de performance e busca textual
@@ -121,6 +226,28 @@ CREATE INDEX IF NOT EXISTS idx_alertas_usuarios_ativos
 
 CREATE INDEX IF NOT EXISTS idx_scraper_runs_fonte_started
     ON public.scraper_runs (fonte_nome, started_at DESC);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_concursos_canonical_url_uidx
+    ON public.concursos (canonical_url)
+    WHERE canonical_url IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_concursos_canonical_pdf_url
+    ON public.concursos (canonical_pdf_url)
+    WHERE canonical_pdf_url IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_concursos_dedup_key
+    ON public.concursos (dedup_key)
+    WHERE dedup_key IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_fontes_scraping_ativo
+    ON public.fontes_scraping (ativo, created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_concurso_fontes_concurso_id
+    ON public.concurso_fontes (concurso_id);
+
+CREATE INDEX IF NOT EXISTS idx_concurso_fontes_canonical_pdf
+    ON public.concurso_fontes (canonical_pdf_url)
+    WHERE canonical_pdf_url IS NOT NULL;
 
 -- ============================================================================
 -- 6. Functions & Triggers (updated_at + Full-Text Search)
@@ -144,6 +271,12 @@ CREATE TRIGGER trg_concursos_updated_at
 DROP TRIGGER IF EXISTS trg_alertas_usuarios_updated_at ON public.alertas_usuarios;
 CREATE TRIGGER trg_alertas_usuarios_updated_at
     BEFORE UPDATE ON public.alertas_usuarios
+    FOR EACH ROW
+    EXECUTE FUNCTION public.set_updated_at();
+
+DROP TRIGGER IF EXISTS trg_fontes_scraping_updated_at ON public.fontes_scraping;
+CREATE TRIGGER trg_fontes_scraping_updated_at
+    BEFORE UPDATE ON public.fontes_scraping
     FOR EACH ROW
     EXECUTE FUNCTION public.set_updated_at();
 
@@ -203,6 +336,8 @@ ALTER TABLE public.concursos ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.concurso_versoes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.alertas_usuarios ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.scraper_runs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.fontes_scraping ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.concurso_fontes ENABLE ROW LEVEL SECURITY;
 
 -- Leitura pública para o feed e painel de saúde (frontend usa anon key)
 DROP POLICY IF EXISTS "Public read concursos" ON public.concursos;
@@ -219,6 +354,37 @@ DROP POLICY IF EXISTS "Public read scraper_runs" ON public.scraper_runs;
 CREATE POLICY "Public read scraper_runs"
     ON public.scraper_runs FOR SELECT
     USING (true);
+
+DROP POLICY IF EXISTS "Public read concurso_fontes" ON public.concurso_fontes;
+CREATE POLICY "Public read concurso_fontes"
+    ON public.concurso_fontes FOR SELECT
+    USING (true);
+
+-- Fontes customizadas: todos podem visualizar para evitar cadastro repetido;
+-- usuários autenticados podem adicionar e gerenciar as próprias fontes.
+DROP POLICY IF EXISTS "Public read fontes_scraping" ON public.fontes_scraping;
+CREATE POLICY "Public read fontes_scraping"
+    ON public.fontes_scraping FOR SELECT
+    USING (true);
+
+DROP POLICY IF EXISTS "Authenticated users insert fontes_scraping" ON public.fontes_scraping;
+CREATE POLICY "Authenticated users insert fontes_scraping"
+    ON public.fontes_scraping FOR INSERT
+    TO authenticated
+    WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users update own fontes_scraping" ON public.fontes_scraping;
+CREATE POLICY "Users update own fontes_scraping"
+    ON public.fontes_scraping FOR UPDATE
+    TO authenticated
+    USING (auth.uid() = user_id)
+    WITH CHECK (auth.uid() = user_id);
+
+DROP POLICY IF EXISTS "Users delete own fontes_scraping" ON public.fontes_scraping;
+CREATE POLICY "Users delete own fontes_scraping"
+    ON public.fontes_scraping FOR DELETE
+    TO authenticated
+    USING (auth.uid() = user_id);
 
 -- Alertas: usuários autenticados gerenciam seus próprios perfis
 DROP POLICY IF EXISTS "Users manage own alerts" ON public.alertas_usuarios;

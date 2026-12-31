@@ -7,7 +7,10 @@ import {
   ChecklistItem,
   Concurso,
   ConcursoFiltros,
+  ConcursoFonte,
   ConcursoVersao,
+  CreateFonteScrapingPayload,
+  FonteScraping,
   ScraperRun,
   StatusCandidato,
 } from '../models/concurso.model';
@@ -135,6 +138,7 @@ const DEMO_SCRAPER_RUNS: ScraperRun[] = [
     itens_encontrados: 20,
     novos: 1,
     retificados: 1,
+    duplicados: 18,
     erro_mensagem: null,
     duracao_ms: 2840,
     started_at: '2026-12-28T12:00:00Z',
@@ -147,6 +151,7 @@ const DEMO_SCRAPER_RUNS: ScraperRun[] = [
     itens_encontrados: 12,
     novos: 0,
     retificados: 0,
+    duplicados: 4,
     erro_mensagem: null,
     duracao_ms: 1920,
     started_at: '2026-12-28T06:00:00Z',
@@ -154,9 +159,72 @@ const DEMO_SCRAPER_RUNS: ScraperRun[] = [
   },
 ];
 
+const DEMO_CONCURSO_FONTES: Record<string, ConcursoFonte[]> = {
+  'demo-1': [
+    {
+      id: 'cf-demo-1',
+      concurso_id: 'demo-1',
+      source_name: 'qconcursos_exemplo',
+      source_url: 'https://www.qconcursos.com/concursos/trf-2-regiao-2026',
+      canonical_url: 'qconcursos.com/concursos/trf-2-regiao-2026',
+      pdf_url: 'https://www.pciconcursos.com.br/arquivos/edital-trf2.pdf',
+      match_reason: 'canonical_pdf_url',
+      match_score: 1.0,
+      created_at: '2026-12-27T12:00:00Z',
+    },
+  ],
+};
+
 const DEMO_ALERTS_KEY = 'concursowatch_demo_alerts';
 const DEMO_CHECKLIST_KEY = 'croncurso_demo_checklist';
+const DEMO_FONTES_KEY = 'croncurso_demo_fontes_scraping';
 const LOCAL_STUDY_TASKS_KEY = 'croncurso_study_tasks_v1';
+
+const TRACKING_PARAMS = new Set([
+  'fbclid',
+  'gclid',
+  'gbraid',
+  'wbraid',
+  'msclkid',
+  'mc_cid',
+  'mc_eid',
+  'ref',
+  'ref_src',
+  'source',
+  'share',
+]);
+
+function normalizeCanonicalUrl(rawUrl: string): string {
+  const parsed = new URL(rawUrl.trim());
+  let host = parsed.hostname.toLowerCase();
+  if (host.startsWith('www.')) {
+    host = host.slice(4);
+  }
+  const port = parsed.port;
+  const hostWithPort =
+    port && !(parsed.protocol === 'http:' && port === '80') && !(parsed.protocol === 'https:' && port === '443')
+      ? `${host}:${port}`
+      : host;
+  let path = parsed.pathname.replace(/\/{2,}/g, '/');
+  if (path !== '/') {
+    path = path.replace(/\/+$/, '');
+  } else {
+    path = '';
+  }
+  const params = Array.from(parsed.searchParams.entries())
+    .map(([k, v]) => [k.toLowerCase(), v] as [string, string])
+    .filter(
+      ([k]) =>
+        !TRACKING_PARAMS.has(k) &&
+        !k.startsWith('utm_') &&
+        !k.startsWith('mtm_') &&
+        !k.startsWith('pk_') &&
+        !k.startsWith('ga_')
+    )
+    .sort(([a], [b]) => a.localeCompare(b));
+  const query = new URLSearchParams(params).toString();
+  return query ? `${hostWithPort}${path}?${query}` : `${hostWithPort}${path}`;
+}
 
 @Injectable({ providedIn: 'root' })
 export class SupabaseService {
@@ -335,6 +403,143 @@ export class SupabaseService {
       throw error;
     }
     return (data as ScraperRun[]) ?? [];
+  }
+
+  async listFontesScraping(): Promise<FonteScraping[]> {
+    if (!this.client) {
+      const raw = localStorage.getItem(DEMO_FONTES_KEY);
+      if (raw) {
+        return JSON.parse(raw) as FonteScraping[];
+      }
+      const initial: FonteScraping[] = [
+        {
+          id: 'fonte-demo-1',
+          user_id: null,
+          nome: 'PCI Concursos (Nativa)',
+          url: 'https://www.pciconcursos.com.br/concursos/',
+          canonical_url: 'pciconcursos.com.br/concursos',
+          tipo: 'auto',
+          css_card_selector: 'div.ca',
+          css_link_selector: 'a[href]',
+          css_titulo_selector: null,
+          css_resumo_selector: '.cd',
+          css_uf_selector: '.cc',
+          ativo: true,
+          ultimo_status: 'ok',
+          ultimo_erro: null,
+          ultima_execucao_at: '2026-12-28T12:00:03Z',
+          created_at: '2026-12-20T10:00:00Z',
+        },
+      ];
+      localStorage.setItem(DEMO_FONTES_KEY, JSON.stringify(initial));
+      return initial;
+    }
+
+    const { data, error } = await this.client
+      .from('fontes_scraping')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      throw error;
+    }
+    return (data as FonteScraping[]) ?? [];
+  }
+
+  async createFonteScraping(payload: CreateFonteScrapingPayload): Promise<FonteScraping> {
+    const canonicalUrl = normalizeCanonicalUrl(payload.url);
+    const cleaned = {
+      nome: payload.nome.trim(),
+      url: payload.url.trim(),
+      canonical_url: canonicalUrl,
+      tipo: payload.tipo,
+      css_card_selector: payload.css_card_selector?.trim() || null,
+      css_link_selector: payload.css_link_selector?.trim() || null,
+      css_titulo_selector: payload.css_titulo_selector?.trim() || null,
+      css_resumo_selector: payload.css_resumo_selector?.trim() || null,
+      css_uf_selector: payload.css_uf_selector?.trim() || null,
+      ativo: true,
+    };
+
+    if (!this.client) {
+      const current = await this.listFontesScraping();
+      if (current.some((f) => f.canonical_url === canonicalUrl)) {
+        const dupError = new Error('Este site já está cadastrado no monitoramento.');
+        (dupError as Error & { code?: string }).code = '23505';
+        throw dupError;
+      }
+      const created: FonteScraping = {
+        ...cleaned,
+        id: `fonte-${Date.now()}`,
+        user_id: null,
+        ultimo_status: null,
+        ultimo_erro: null,
+        ultima_execucao_at: null,
+        created_at: new Date().toISOString(),
+      };
+      localStorage.setItem(DEMO_FONTES_KEY, JSON.stringify([created, ...current]));
+      return created;
+    }
+
+    const userId = this.currentUser()?.id;
+    const { data, error } = await this.client
+      .from('fontes_scraping')
+      .insert({ ...cleaned, user_id: userId })
+      .select()
+      .single();
+
+    if (error) {
+      throw error;
+    }
+    return data as FonteScraping;
+  }
+
+  async toggleFonteScraping(id: string, ativo: boolean): Promise<void> {
+    if (!this.client) {
+      const current = await this.listFontesScraping();
+      const updated = current.map((f) => (f.id === id ? { ...f, ativo } : f));
+      localStorage.setItem(DEMO_FONTES_KEY, JSON.stringify(updated));
+      return;
+    }
+
+    const { error } = await this.client
+      .from('fontes_scraping')
+      .update({ ativo })
+      .eq('id', id);
+    if (error) {
+      throw error;
+    }
+  }
+
+  async deleteFonteScraping(id: string): Promise<void> {
+    if (!this.client) {
+      const current = await this.listFontesScraping();
+      const updated = current.filter((f) => f.id !== id);
+      localStorage.setItem(DEMO_FONTES_KEY, JSON.stringify(updated));
+      return;
+    }
+
+    const { error } = await this.client.from('fontes_scraping').delete().eq('id', id);
+    if (error) {
+      throw error;
+    }
+  }
+
+  async listConcursoFontes(concursoId: string): Promise<ConcursoFonte[]> {
+    if (!this.client) {
+      return DEMO_CONCURSO_FONTES[concursoId] ?? [];
+    }
+
+    const { data, error } = await this.client
+      .from('concurso_fontes')
+      .select('*')
+      .eq('concurso_id', concursoId)
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      return [];
+    }
+    return (data as ConcursoFonte[]) ?? [];
   }
 
   async listAlertas(): Promise<AlertaUsuario[]> {

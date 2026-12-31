@@ -28,9 +28,23 @@ async def async_main(mode: str = "monitor") -> None:
 
     if mode in ("monitor", "all"):
         http_client = ResilientHttpClient(settings)
-        adapters = build_adapters(http_client)
         pdf_extractor = PdfExtractor(http_client)
         ai_extractor = GeminiExtractor(settings)
+
+        try:
+            custom_fontes = repo.get_active_fontes_scraping()
+        except Exception as exc:
+            logger.warning(
+                "Não foi possível carregar fontes customizadas; seguindo apenas com nativas",
+                extra={"extra_fields": {"erro": str(exc)}},
+            )
+            custom_fontes = []
+
+        adapters = build_adapters(
+            http_client=http_client,
+            custom_fontes=custom_fontes,
+            ai_extractor=ai_extractor,
+        )
 
         pipeline = MonitoringPipeline(
             adapters=adapters,

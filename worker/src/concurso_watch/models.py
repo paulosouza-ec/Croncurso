@@ -124,7 +124,40 @@ class ScraperRunRecord(BaseModel):
     itens_encontrados: int = 0
     novos: int = 0
     retificados: int = 0
+    duplicados: int = 0
     erro_mensagem: str | None = None
     duracao_ms: int = 0
     started_at: datetime
     finished_at: datetime
+
+
+class FonteScraping(BaseModel):
+    """Configuração de uma fonte customizada cadastrada pelo usuário."""
+
+    id: str | None = None
+    nome: str
+    url: str
+    canonical_url: str | None = None
+    tipo: Literal["auto", "seletor_css"] = "auto"
+    css_card_selector: str | None = None
+    css_link_selector: str | None = None
+    css_titulo_selector: str | None = None
+    css_resumo_selector: str | None = None
+    css_uf_selector: str | None = None
+    ativo: bool = True
+
+
+class DiscoveredEditalLink(BaseModel):
+    """Item descoberto por IA a partir de uma lista compacta de links HTML."""
+
+    url: str = Field(..., description="URL exata do edital ou página do concurso")
+    titulo: str = Field(..., description="Título do concurso")
+    uf_hint: str | None = Field(default=None, description="Sigla da UF (2 letras) se explícita")
+    resumo: str = Field(default="", description="Breve descrição visível no link/contexto")
+    pdf_url: str | None = Field(default=None, description="URL de PDF se explicitamente listada")
+
+
+class DiscoveredEditaisOutput(BaseModel):
+    """Lista de editais identificados por Gemini em um portal genérico."""
+
+    editais: list[DiscoveredEditalLink] = Field(default_factory=list)

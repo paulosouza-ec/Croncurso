@@ -85,10 +85,53 @@ export interface ScraperRun {
   itens_encontrados: number;
   novos: number;
   retificados: number;
+  duplicados?: number;
   erro_mensagem: string | null;
   duracao_ms: number | null;
   started_at: string;
   finished_at: string | null;
+}
+
+export interface FonteScraping {
+  id: string;
+  user_id: string | null;
+  nome: string;
+  url: string;
+  canonical_url: string;
+  tipo: 'auto' | 'seletor_css';
+  css_card_selector: string | null;
+  css_link_selector: string | null;
+  css_titulo_selector: string | null;
+  css_resumo_selector: string | null;
+  css_uf_selector: string | null;
+  ativo: boolean;
+  ultimo_status: 'ok' | 'erro' | 'parcial' | null;
+  ultimo_erro: string | null;
+  ultima_execucao_at: string | null;
+  created_at: string;
+}
+
+export interface CreateFonteScrapingPayload {
+  nome: string;
+  url: string;
+  tipo: 'auto' | 'seletor_css';
+  css_card_selector?: string | null;
+  css_link_selector?: string | null;
+  css_titulo_selector?: string | null;
+  css_resumo_selector?: string | null;
+  css_uf_selector?: string | null;
+}
+
+export interface ConcursoFonte {
+  id: string;
+  concurso_id: string;
+  source_name: string;
+  source_url: string;
+  canonical_url: string;
+  pdf_url: string | null;
+  match_reason: string;
+  match_score: number | null;
+  created_at: string;
 }
 
 export type OrdenacaoConcurso =

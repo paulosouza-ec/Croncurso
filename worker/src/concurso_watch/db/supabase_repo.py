@@ -6,8 +6,10 @@ from typing import Any
 from supabase import Client, create_client
 
 from concurso_watch.config import Settings
+from concurso_watch.dedup import compute_dedup_key, normalize_url
 from concurso_watch.models import (
     EditalStructuredOutput,
+    FonteScraping,
     RawEditalItem,
     ScraperRunRecord,
 )
@@ -33,6 +35,151 @@ class SupabaseRepository:
         )
         rows = resp.data or []
         return rows[0] if rows else None
+
+    def get_by_canonical_url(
+        self, canonical_url: str
+    ) -> tuple[dict[str, Any], bool] | None:
+        """Busca um concurso pela URL canônica (em `concursos` ou alias em `concurso_fontes`)."""
+        primary_resp = (
+            self._client.table("concursos")
+            .select("*")
+            .eq("canonical_url", canonical_url)
+            .limit(1)
+            .execute()
+        )
+        primary_rows = primary_resp.data or []
+        if primary_rows:
+            return primary_rows[0], False
+
+        alias_resp = (
+            self._client.table("concurso_fontes")
+            .select("concurso_id")
+            .eq("canonical_url", canonical_url)
+            .limit(1)
+            .execute()
+        )
+        alias_rows = alias_resp.data or []
+        if not alias_rows:
+            return None
+
+        concurso_resp = (
+            self._client.table("concursos")
+            .select("*")
+            .eq("id", alias_rows[0]["concurso_id"])
+            .limit(1)
+            .execute()
+        )
+        concurso_rows = concurso_resp.data or []
+        return (concurso_rows[0], True) if concurso_rows else None
+
+    def get_by_canonical_pdf_url(self, canonical_pdf_url: str) -> dict[str, Any] | None:
+        """Busca um concurso existente que compartilhe a mesma URL canônica de PDF oficial."""
+        primary_resp = (
+            self._client.table("concursos")
+            .select("*")
+            .eq("canonical_pdf_url", canonical_pdf_url)
+            .limit(1)
+            .execute()
+        )
+        primary_rows = primary_resp.data or []
+        if primary_rows:
+            return primary_rows[0]
+
+        alias_resp = (
+            self._client.table("concurso_fontes")
+            .select("concurso_id")
+            .eq("canonical_pdf_url", canonical_pdf_url)
+            .limit(1)
+            .execute()
+        )
+        alias_rows = alias_resp.data or []
+        if not alias_rows:
+            return None
+
+        concurso_resp = (
+            self._client.table("concursos")
+            .select("*")
+            .eq("id", alias_rows[0]["concurso_id"])
+            .limit(1)
+            .execute()
+        )
+        concurso_rows = concurso_resp.data or []
+        return concurso_rows[0] if concurso_rows else None
+
+    def get_dedup_candidates(self, uf: str | None = None) -> list[dict[str, Any]]:
+        """Retorna concursos recentes compatíveis por UF para deduplicação multi-sinal."""
+        cutoff_iso = (datetime.now(timezone.utc) - timedelta(days=540)).isoformat()
+        query = (
+            self._client.table("concursos")
+            .select(
+                "id,titulo,orgao,uf,esfera,banca,cargos,escolaridade,"
+                "remuneracao_min,remuneracao_max,remuneracao_texto,"
+                "vagas_totais,inscricao_inicio,inscricao_fim,data_prova,"
+                "pdf_url,canonical_pdf_url,source_url,source_name"
+            )
+            .gte("created_at", cutoff_iso)
+            .order("updated_at", desc=True)
+            .limit(250)
+        )
+        uf_norm = (uf or "").strip().upper()[:2]
+        if uf_norm and uf_norm != "BR":
+            query = query.or_(f"uf.eq.{uf_norm},uf.eq.BR,uf.is.null")
+        resp = query.execute()
+        return resp.data or []
+
+    def link_concurso_fonte(
+        self,
+        concurso_id: str,
+        item: RawEditalItem,
+        canonical_url: str,
+        canonical_pdf_url: str | None,
+        match_reason: str,
+        match_score: float,
+    ) -> None:
+        """Registra uma fonte secundária vinculada a um concurso já existente."""
+        payload = {
+            "concurso_id": concurso_id,
+            "source_name": item.source_name,
+            "source_url": item.source_url,
+            "canonical_url": canonical_url,
+            "pdf_url": item.pdf_url,
+            "canonical_pdf_url": canonical_pdf_url,
+            "match_reason": match_reason,
+            "match_score": match_score,
+        }
+        self._client.table("concurso_fontes").upsert(
+            payload, on_conflict="canonical_url"
+        ).execute()
+
+    def enrich_concurso(self, concurso_id: str, patch: dict[str, Any]) -> None:
+        """Preenche campos ausentes no concurso principal a partir de uma fonte secundária."""
+        if not patch:
+            return
+        self._client.table("concursos").update(patch).eq("id", concurso_id).execute()
+
+    def get_active_fontes_scraping(self) -> list[FonteScraping]:
+        """Carrega fontes customizadas ativas cadastradas pelos usuários."""
+        resp = (
+            self._client.table("fontes_scraping")
+            .select("*")
+            .eq("ativo", True)
+            .order("created_at", desc=False)
+            .execute()
+        )
+        rows = resp.data or []
+        return [FonteScraping.model_validate(row) for row in rows]
+
+    def update_fonte_status(
+        self, fonte_id: str, status: str, erro_mensagem: str | None
+    ) -> None:
+        """Atualiza o resumo da última execução de uma fonte customizada."""
+        self._client.table("fontes_scraping").update(
+            {
+                "ultimo_status": status,
+                "ultimo_erro": erro_mensagem[:500] if erro_mensagem else None,
+                "ultima_execucao_at": datetime.now(timezone.utc).isoformat(),
+            }
+        ).eq("id", fonte_id).execute()
 
     def get_latest_version_number(self, concurso_id: str) -> int:
         """Retorna o número da última versão registrada para o concurso."""
@@ -184,14 +331,19 @@ class SupabaseRepository:
         extracted: EditalStructuredOutput,
         status_override: str | None = None,
     ) -> dict[str, Any]:
+        uf_val = extracted.uf or item.uf_hint
+        ref_date = extracted.data_prova or extracted.inscricao_fim or extracted.inscricao_inicio
         return {
             "source_name": item.source_name,
             "source_url": item.source_url,
+            "canonical_url": normalize_url(item.source_url),
             "pdf_url": item.pdf_url,
+            "canonical_pdf_url": normalize_url(item.pdf_url),
+            "dedup_key": compute_dedup_key(extracted.orgao, uf_val, ref_date),
             "content_hash": content_hash,
             "titulo": item.titulo,
             "orgao": extracted.orgao,
-            "uf": extracted.uf or item.uf_hint,
+            "uf": uf_val,
             "esfera": extracted.esfera,
             "banca": extracted.banca or item.banca_hint,
             "status": status_override or extracted.status,

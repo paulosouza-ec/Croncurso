@@ -6,6 +6,11 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Protocol
 
+from concurso_watch.dedup import (
+    build_enrichment_patch,
+    find_best_duplicate,
+    normalize_url,
+)
 from concurso_watch.hashing import compute_content_hash
 from concurso_watch.models import (
     EditalStructuredOutput,
@@ -20,6 +25,21 @@ logger = logging.getLogger(__name__)
 
 class RepositoryProtocol(Protocol):
     def get_by_source_url(self, source_url: str) -> dict[str, Any] | None: ...
+    def get_by_canonical_url(
+        self, canonical_url: str
+    ) -> tuple[dict[str, Any], bool] | None: ...
+    def get_by_canonical_pdf_url(self, canonical_pdf_url: str) -> dict[str, Any] | None: ...
+    def get_dedup_candidates(self, uf: str | None = None) -> list[dict[str, Any]]: ...
+    def link_concurso_fonte(
+        self,
+        concurso_id: str,
+        item: RawEditalItem,
+        canonical_url: str,
+        canonical_pdf_url: str | None,
+        match_reason: str,
+        match_score: float,
+    ) -> None: ...
+    def enrich_concurso(self, concurso_id: str, patch: dict[str, Any]) -> None: ...
     def create_concurso(
         self, item: RawEditalItem, content_hash: str, extracted: EditalStructuredOutput
     ) -> dict[str, Any]: ...
@@ -33,6 +53,9 @@ class RepositoryProtocol(Protocol):
         diff_meta: dict[str, Any],
     ) -> dict[str, Any]: ...
     def record_scraper_run(self, run: ScraperRunRecord) -> None: ...
+    def update_fonte_status(
+        self, fonte_id: str, status: str, erro_mensagem: str | None
+    ) -> None: ...
 
 
 class PdfExtractorProtocol(Protocol):
@@ -58,6 +81,12 @@ class PipelineEvent:
 
 
 @dataclass
+class _ItemOutcome:
+    status: str  # "novo" | "retificacao" | "duplicado" | "inalterado"
+    event: PipelineEvent | None = None
+
+
+@dataclass
 class PipelineSummary:
     """Resumo agregado da execução do pipeline."""
 
@@ -66,7 +95,7 @@ class PipelineSummary:
 
 
 class MonitoringPipeline:
-    """Executa adapters, compara hashes SHA-256 e aciona IA apenas quando há mudança."""
+    """Executa adapters, deduplica cross-source e aciona IA apenas quando necessário."""
 
     def __init__(
         self,
@@ -88,6 +117,7 @@ class MonitoringPipeline:
             t0 = time.monotonic()
             novos = 0
             retificados = 0
+            duplicados = 0
             itens_encontrados = 0
             status = "ok"
             erro_mensagem: str | None = None
@@ -98,13 +128,15 @@ class MonitoringPipeline:
 
                 for item in items:
                     try:
-                        event = await self._process_item(item)
-                        if event is not None:
-                            summary.events.append(event)
-                            if event.event_type == "novo":
-                                novos += 1
-                            elif event.event_type == "retificacao":
-                                retificados += 1
+                        outcome = await self._process_item(item)
+                        if outcome.status == "novo":
+                            novos += 1
+                        elif outcome.status == "retificacao":
+                            retificados += 1
+                        elif outcome.status == "duplicado":
+                            duplicados += 1
+                        if outcome.event is not None:
+                            summary.events.append(outcome.event)
                     except Exception as item_exc:
                         status = "parcial"
                         logger.exception(
@@ -129,29 +161,81 @@ class MonitoringPipeline:
                 itens_encontrados=itens_encontrados,
                 novos=novos,
                 retificados=retificados,
+                duplicados=duplicados,
                 erro_mensagem=erro_mensagem,
                 duracao_ms=duracao_ms,
                 started_at=started_at,
                 finished_at=finished_at,
             )
             self._repo.record_scraper_run(run_record)
+            fonte_meta = getattr(adapter, "fonte", None)
+            fonte_id = getattr(fonte_meta, "id", None)
+            if fonte_id:
+                try:
+                    self._repo.update_fonte_status(fonte_id, status, erro_mensagem)
+                except Exception:
+                    logger.warning(
+                        "Não foi possível atualizar status da fonte customizada",
+                        extra={"extra_fields": {"fonte_id": fonte_id}},
+                    )
             summary.runs.append(run_record)
 
         return summary
 
-    async def _process_item(self, item: RawEditalItem) -> PipelineEvent | None:
-        """Processa um edital individual: ignora se hash igual, cria ou retifica se mudou."""
+    async def _process_item(self, item: RawEditalItem) -> _ItemOutcome:
+        """Processa um edital com 3 camadas de deduplicação antes de criar novo registro."""
         content_hash = compute_content_hash(item.titulo, item.raw_summary, item.pdf_url)
-        existing = self._repo.get_by_source_url(item.source_url)
+        canonical_url = normalize_url(item.source_url) or item.source_url.strip().lower()
+        canonical_pdf_url = normalize_url(item.pdf_url)
+
+        # Camada 1: URL canônica já cadastrada (primária em concursos ou alias em concurso_fontes)
+        existing: dict[str, Any] | None = None
+        is_alias = False
+        url_lookup = self._repo.get_by_canonical_url(canonical_url)
+        if url_lookup is not None:
+            existing, is_alias = url_lookup
+        else:
+            existing = self._repo.get_by_source_url(item.source_url)
+
+        if existing and is_alias:
+            logger.debug(
+                "Edital já vinculado como fonte secundária, pulando extração IA",
+                extra={"extra_fields": {"url": item.source_url, "concurso_id": existing.get("id")}},
+            )
+            return _ItemOutcome(status="duplicado")
 
         if existing and existing.get("content_hash") == content_hash:
             logger.debug(
                 "Edital inalterado (hash idêntico), pulando extração IA",
                 extra={"extra_fields": {"url": item.source_url}},
             )
-            return None
+            return _ItemOutcome(status="inalterado")
 
-        # Apenas novos editais ou retificações consomem extração de PDF + tokens Gemini
+        # Camada 2: Mesmo PDF oficial já conhecido em outra fonte (zero custo de IA)
+        if existing is None and canonical_pdf_url:
+            pdf_match = self._repo.get_by_canonical_pdf_url(canonical_pdf_url)
+            if pdf_match is not None:
+                self._repo.link_concurso_fonte(
+                    concurso_id=pdf_match["id"],
+                    item=item,
+                    canonical_url=canonical_url,
+                    canonical_pdf_url=canonical_pdf_url,
+                    match_reason="canonical_pdf_url",
+                    match_score=1.0,
+                )
+                logger.info(
+                    "Duplicidade evitada via PDF oficial idêntico",
+                    extra={
+                        "extra_fields": {
+                            "concurso_id": pdf_match.get("id"),
+                            "source_url": item.source_url,
+                            "pdf_url": item.pdf_url,
+                        }
+                    },
+                )
+                return _ItemOutcome(status="duplicado")
+
+        # Apenas novos candidatos ou retificações consomem extração de PDF + tokens Gemini
         document_text = item.raw_summary
         if item.pdf_url:
             try:
@@ -167,12 +251,44 @@ class MonitoringPipeline:
         extracted = self._ai.extract_edital(item, document_text)
 
         if existing is None:
+            # Camada 3: Deduplicação semântica/multi-sinal cross-source
+            candidates = self._repo.get_dedup_candidates(uf=extracted.uf or item.uf_hint)
+            match = find_best_duplicate(item, extracted, candidates)
+            if match is not None:
+                enrichment = build_enrichment_patch(match.existing, item, extracted)
+                if enrichment:
+                    self._repo.enrich_concurso(match.existing["id"], enrichment)
+                self._repo.link_concurso_fonte(
+                    concurso_id=match.existing["id"],
+                    item=item,
+                    canonical_url=canonical_url,
+                    canonical_pdf_url=canonical_pdf_url,
+                    match_reason=match.reason,
+                    match_score=match.score,
+                )
+                logger.info(
+                    "Duplicidade evitada via match multi-sinal",
+                    extra={
+                        "extra_fields": {
+                            "concurso_id": match.existing.get("id"),
+                            "source_name": item.source_name,
+                            "source_url": item.source_url,
+                            "reason": match.reason,
+                            "score": match.score,
+                        }
+                    },
+                )
+                return _ItemOutcome(status="duplicado")
+
             created = self._repo.create_concurso(item, content_hash, extracted)
             logger.info(
                 "Novo concurso registrado",
                 extra={"extra_fields": {"id": created.get("id"), "titulo": item.titulo}},
             )
-            return PipelineEvent(event_type="novo", concurso=created)
+            return _ItemOutcome(
+                status="novo",
+                event=PipelineEvent(event_type="novo", concurso=created),
+            )
 
         previous_summary = existing.get("resumo_ia") or ""
         diff = self._ai.summarize_retificacao(previous_summary, extracted.resumo_ia)
@@ -193,8 +309,11 @@ class MonitoringPipeline:
             "Retificação registrada",
             extra={"extra_fields": {"id": updated.get("id"), "titulo": item.titulo}},
         )
-        return PipelineEvent(
-            event_type="retificacao",
-            concurso=updated,
-            resumo_mudancas=diff.resumo_mudancas,
+        return _ItemOutcome(
+            status="retificacao",
+            event=PipelineEvent(
+                event_type="retificacao",
+                concurso=updated,
+                resumo_mudancas=diff.resumo_mudancas,
+            ),
         )
